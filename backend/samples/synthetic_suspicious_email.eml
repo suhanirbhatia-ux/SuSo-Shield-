@@ -1,0 +1,24 @@
+From: Example Bank <notice@bank.test>
+Reply-To: Example Support <reply@evil.test>
+To: Recipient <recipient@example.test>
+Subject: URGENT: act now within 24 hours
+Date: Tue, 15 Dec 2026 10:00:00 +0000
+Received: from inbound.example.test (192.0.2.5) by relay.example.test; Tue, 15 Dec 2026 09:59:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="suso-synthetic-boundary"
+
+--suso-synthetic-boundary
+Content-Type: text/plain; charset=utf-8
+
+Please enter your password and OTP immediately to verify your account.
+Continue at http://192.0.2.10/login or https://paypa1.test/secure.
+--suso-synthetic-boundary
+Content-Type: text/html; charset=utf-8
+
+<html><body>
+<p>Urgent: act now.</p>
+<p>Please enter your password to continue.</p>
+<a href="https://evil.test/login">bank.test</a>
+<a href="https://paypa1.test/secure">Continue securely</a>
+</body></html>
+--suso-synthetic-boundary--
