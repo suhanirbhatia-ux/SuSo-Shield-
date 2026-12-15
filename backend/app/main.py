@@ -1,7 +1,9 @@
 """FastAPI application entry point for SuSo Shield."""
 
 import logging
+import os
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,6 +13,10 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.errors import AppError
 from app.routes.analyze import router as analyze_router
 from app.routes.reports import router as reports_router
+from app.routers.extension import router as extension_router
+from app.routers.inbox import router as inbox_router
+
+load_dotenv()
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +24,11 @@ logger = logging.getLogger(__name__)
 app = FastAPI(title="SuSo Shield API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        *([os.environ["EXTENSION_ORIGIN"]] if os.environ.get("EXTENSION_ORIGIN") else []),
+    ],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -85,3 +95,5 @@ async def health_check() -> dict[str, str]:
 
 app.include_router(analyze_router)
 app.include_router(reports_router)
+app.include_router(extension_router)
+app.include_router(inbox_router)

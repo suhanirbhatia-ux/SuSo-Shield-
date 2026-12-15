@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SuSo Shield</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main class="panel">
+      <header class="header">
+        <img src="icons/shield-48.png" alt="" width="28" height="28">
+        <div>
+          <h1>SuSo Shield</h1>
+          <p>Email phishing scan</p>
+        </div>
+      </header>
+
+      <label class="field-label" for="api-base-url">Backend URL</label>
+      <div class="url-row">
+        <input id="api-base-url" type="url" value="http://localhost:8000" spellcheck="false" autocomplete="url">
+        <button id="save-url" class="secondary" type="button">Save</button>
+      </div>
+      <p id="save-status" class="save-status" aria-live="polite"></p>
+
+      <button id="scan-email" class="primary" type="button">Scan this email</button>
+      <section class="guard-card" aria-label="Click Guard settings">
+        <div class="guard-topline">
+          <div class="guard-copy">
+            <span class="guard-title">Click Guard</span>
+            <span class="guard-description">Warns before you open links flagged by the analysis.</span>
+          </div>
+          <label class="switch" aria-label="Enable Click Guard">
+            <input id="click-guard" type="checkbox" checked>
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+        </div>
+        <p id="guard-count" class="guard-count" aria-live="polite"></p>
+      </section>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+
+      <section id="result" class="result hidden" aria-live="polite">
+        <div class="score-row">
+          <span id="risk-level" class="badge">LOW</span>
+          <span class="score"><strong id="risk-score">0</strong><span>/100</span></span>
+        </div>
+        <p id="summary" class="summary"></p>
+        <h2>Top reasons</h2>
+        <ul id="reasons"></ul>
+      </section>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

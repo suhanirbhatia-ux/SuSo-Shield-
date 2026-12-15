@@ -10,7 +10,7 @@ export default function ContentResults({ contentFindings = [] }) {
   const [showDetails, setShowDetails] = useState(false);
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 space-y-4">
+    <section className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/80 p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-base font-semibold text-white">
           Content Findings ({contentFindings.length})
@@ -37,7 +37,7 @@ export default function ContentResults({ contentFindings = [] }) {
             return (
               <div
                 key={item.finding_id || index}
-                className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2"
+                className="min-w-0 rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-200">
@@ -57,7 +57,7 @@ export default function ContentResults({ contentFindings = [] }) {
                 {showDetails && item.evidence && (
                   <p className="border-t border-slate-800 pt-2 text-xs text-slate-400">
                     Evidence:{' '}
-                    <span className="font-mono text-slate-300">
+                    <span className="break-all font-mono text-slate-300">
                       {item.evidence}
                     </span>
                   </p>
