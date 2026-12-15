@@ -15,6 +15,7 @@ from app.routes.analyze import router as analyze_router
 from app.routes.reports import router as reports_router
 from app.routers.extension import router as extension_router
 from app.routers.inbox import router as inbox_router
+from app.store import get_store
 
 load_dotenv()
 
@@ -32,6 +33,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.on_event("startup")
+async def initialize_analysis_store() -> None:
+    get_store().purge_expired()
 
 
 @app.exception_handler(AppError)

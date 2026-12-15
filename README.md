@@ -30,13 +30,13 @@ SuSo Shield is an offline-first email phishing forensics workbench. Analyze a ra
  deterministic scoring and reasons
             |
             v
- dashboard result + in-memory report data
+dashboard result + retained report data
             |
             v
        PDF download
 ```
 
-Both upload and paste input use the same backend analysis pipeline. Analysis is local and rule-based: there is no LLM, live DNS lookup, DKIM cryptographic verification, URL fetching, or redirect following. Authentication results found in submitted email are not treated as independently verified proof. Analysis results and report IDs are held in backend memory and are cleared when the backend restarts.
+Both upload and paste input use the same backend analysis pipeline. Analysis is local and rule-based: there is no LLM, live DNS lookup, DKIM cryptographic verification, URL fetching, or redirect following. Authentication results found in submitted email are not treated as independently verified proof. Completed analysis responses are retained locally by the backend for a limited time, so report links continue to work across backend restarts until their results expire.
 
 ## Project layout
 
@@ -107,7 +107,7 @@ The four core endpoints and their request/response schemas are frozen by the pro
 | `GET` | `/api/health` | Backend health status. |
 | `POST` | `/api/analyze/upload` | Analyze a `.eml` multipart upload using form field `file` (maximum 5 MiB). |
 | `POST` | `/api/analyze/text` | Analyze JSON `{ "raw_email": "..." }`. |
-| `GET` | `/api/report/{analysis_id}` | Download the PDF for a result retained in memory. |
+| `GET` | `/api/report/{analysis_id}` | Download the PDF while the analysis result remains within its retention period. |
 
 The current code also includes these optional integrations:
 
@@ -117,6 +117,28 @@ The current code also includes these optional integrations:
 | `POST` | `/extension/analyze` | Analyze an extension email payload (`subject`, `sender`, `body`, `links`, and optional `headers`). |
 
 The API returns structured JSON errors for handled failures. Upload validation covers unsupported extensions, empty files, and the 5 MiB size limit. The web client sends suspicious URL strings as plain text and does not offer a link preview.
+
+## Report retention
+
+The backend stores only the finished `AnalysisResponse` JSON needed to recreate a report. It does not persist raw email text, uploaded file bytes, or attachment contents. The SQLite file is local, unencrypted, and sensitive because report results can contain sender, recipient, subject, and evidence quotes. The backend creates it under `backend/data/` with owner-only permissions where the operating system supports them. The root `.gitignore` excludes the database and its SQLite WAL files.
+
+| Setting | Default | Behavior |
+| --- | --- | --- |
+| `ANALYSIS_RETENTION_HOURS` | `24` | Retain reports for an integer number of hours from 1 through 720. Invalid values use 24 hours. |
+| `ANALYSIS_MAX_ROWS` | `500` | Maximum number of stored reports; oldest results are removed first. |
+| `ANALYSIS_DB_PATH` | `backend/data/analyses.db` | Optional path to the SQLite file. |
+
+When a report expires, its ID behaves like an unknown ID: `GET /api/report/{analysis_id}` returns HTTP 404 with the standard `REPORT_NOT_FOUND` error. If the database cannot be opened or written, the backend falls back to in-memory storage and reports are lost when that process stops.
+
+Run maintenance commands from `backend/`:
+
+```powershell
+python -m app.store --stats
+python -m app.store --purge-expired
+python -m app.store --purge-all
+```
+
+`--purge-all` asks for the word `YES` before deleting stored reports. Stats show only the count, storage mode, and retention period.
 
 ## Development checks
 
@@ -140,6 +162,7 @@ Run frontend lint checks with `npm run lint`.
 - URL and redirect indicators are evaluated offline as strings. A warning does not confirm that a URL is active or malicious.
 - Risk scores are deterministic indicators, not calibrated probabilities or proof of intent.
 - Uploaded email headers can be forged. Authentication results in those headers remain unverified.
-- Report data is stored in process memory and is lost on backend restart.
+- Reports expire after the configured retention period. The database is local plaintext, not encrypted; deleting `backend/data/` erases saved reports.
+- Multiple backend instances need a shared store to share report IDs. The current local SQLite store is intended for this MVP deployment.
 - IMAP scanning requires user-supplied mailbox host, username, and credentials. Keep secrets in `backend/.env`; do not commit that file.
 - Gmail and Outlook Web page structure can change, which may require extension selector updates.

@@ -13,11 +13,36 @@ from app.modules.header_analyzer import analyze_headers
 from app.modules.risk_engine import calculate_risk
 from app.modules.url_analyzer import analyze_urls
 from app.schemas import AnalysisResponse, EmailMetadata, TextAnalysisRequest
+from app.store import get_store
 
 
 router = APIRouter()
-ANALYSIS_STORE: dict[str, AnalysisResponse] = {}
 MAX_UPLOAD_BYTES = 5_242_880
+
+
+class _AnalysisStoreCompatibility:
+    """Small dict-shaped adapter for callers that historically imported ANALYSIS_STORE."""
+
+    def __getitem__(self, analysis_id: str) -> AnalysisResponse:
+        analysis = get_store().get(analysis_id)
+        if analysis is None:
+            raise KeyError(analysis_id)
+        return analysis
+
+    def __setitem__(self, analysis_id: str, analysis: AnalysisResponse) -> None:
+        get_store().put(analysis)
+
+    def get(self, analysis_id: str, default=None):
+        return get_store().get(analysis_id) or default
+
+    def __len__(self) -> int:
+        return get_store().count()
+
+    def clear(self) -> None:
+        get_store().purge_all()
+
+
+ANALYSIS_STORE = _AnalysisStoreCompatibility()
 
 
 def _run_pipeline(parsed_email: dict[str, Any]) -> AnalysisResponse:
@@ -26,6 +51,18 @@ def _run_pipeline(parsed_email: dict[str, Any]) -> AnalysisResponse:
     url_findings = analyze_urls(parsed_email)
     content_findings = analyze_content(parsed_email)
     risk = calculate_risk(header_results, url_findings, content_findings, parsed_email)
+
+    limitations = list(risk["limitations"])
+    prior_storage_limitation = "Reports are stored in memory and lost on restart."
+    if prior_storage_limitation in limitations:
+        limitations.remove(prior_storage_limitation)
+    store = get_store()
+    storage_limitation = (
+        "Analysis results are kept in memory only and lost on restart."
+        if store.mode == "memory"
+        else f"Analysis results are stored locally on the server for {store.retention_hours} hours and then deleted; a report link stops working after that."
+    )
+    limitations.append(storage_limitation)
 
     analysis = AnalysisResponse(
         analysis_id=uuid4().hex[:12],
@@ -38,9 +75,17 @@ def _run_pipeline(parsed_email: dict[str, Any]) -> AnalysisResponse:
         urls=url_findings,
         content_findings=content_findings,
         reasons=risk["reasons"],
-        limitations=risk["limitations"],
+        limitations=limitations,
     )
-    ANALYSIS_STORE[analysis.analysis_id] = analysis
+    store.put(analysis)
+    actual_storage_limitation = (
+        "Analysis results are kept in memory only and lost on restart."
+        if store.mode == "memory"
+        else f"Analysis results are stored locally on the server for {store.retention_hours} hours and then deleted; a report link stops working after that."
+    )
+    if actual_storage_limitation != storage_limitation:
+        analysis.limitations[-1] = actual_storage_limitation
+        store.put(analysis)
     return analysis
 
 
