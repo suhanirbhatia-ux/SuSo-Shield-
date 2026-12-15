@@ -20,7 +20,7 @@
         "https://outlook.live.com/*",
         "https://outlook.office.com/*"
       ],
-      "js": ["guard.js", "content.js"],
+      "js": ["i18n.js", "guard.js", "content.js"],
       "run_at": "document_idle"
     }
   ],

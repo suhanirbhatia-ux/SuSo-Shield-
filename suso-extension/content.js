@@ -48,6 +48,7 @@
 
     const subject = firstText(['h2.hP', '[role="main"] h2', 'h2[data-legacy-thread-id]'], main);
     const message = bodyElement.closest('.adn, .gs, [data-message-id]') || main;
+    const routeId = location.hash.match(/\/(?:inbox|all|sent|drafts|important|starred|spam|trash|label\/[^/]+)\/([^/?#]+)/)?.[1] || "";
     const senderNodes = [
       ...message.querySelectorAll('.gD[email], [email].gD, [data-hovercard-id*="@"][email]'),
     ];
@@ -55,6 +56,7 @@
     return {
       subject,
       sender,
+      messageId: message.getAttribute("data-message-id") || message.getAttribute("data-legacy-message-id") || routeId,
       body: bodyElement.innerText?.trim() || bodyElement.textContent?.trim() || "",
       links: linksFrom(bodyElement),
       headers: undefined,
@@ -86,6 +88,7 @@
     return {
       subject,
       sender,
+      messageId: bodyElement.getAttribute("data-message-id") || "",
       body: bodyElement.innerText?.trim() || bodyElement.textContent?.trim() || "",
       links: linksFrom(bodyElement),
       headers: undefined,
@@ -105,12 +108,12 @@
     try {
       const email = extractOpenEmail();
       if (!email || !email.body) {
-        sendResponse({ ok: false, error: "Open an email message first, then try again." });
+        sendResponse({ ok: false, error: globalThis.SuSoI18n.t("openEmail") });
       } else {
         sendResponse({ ok: true, email });
       }
     } catch {
-      sendResponse({ ok: false, error: "Could not read this email. Try opening it again." });
+      sendResponse({ ok: false, error: globalThis.SuSoI18n.t("couldNotRead") });
     }
     return false;
   });

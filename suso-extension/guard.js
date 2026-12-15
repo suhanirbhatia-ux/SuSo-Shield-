@@ -10,6 +10,7 @@
   let messageKey = "";
   let allowedLinks = new WeakSet();
   let modalHost = null;
+  let activeWarning = null;
   const marks = new Map();
   const severityRank = { LOW: 1, MEDIUM: 2, HIGH: 3 };
 
@@ -65,31 +66,34 @@
     } catch { /* Fail open so Gmail remains usable. */ }
   }
   function schedule() { clearTimeout(timer); timer = setTimeout(apply, 300); }
-  function closeModal() { modalHost?.remove(); modalHost = null; }
+  function closeModal() { modalHost?.remove(); modalHost = null; activeWarning = null; }
   function warn(a, mark) {
     if (allowedLinks.has(a)) return;
     closeModal();
+    const i18n = globalThis.SuSoI18n;
     const host = document.createElement("div"); modalHost = host;
+    host.setAttribute("lang", i18n.getLang());
     const root = host.attachShadow({ mode: "closed" });
     const css = document.createElement("style");
-    css.textContent = `:host{all:initial;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#e2e8f0}.scrim{position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,23,.76);backdrop-filter:blur(3px);display:grid;place-items:center;padding:20px}.dialog{width:min(520px,100%);max-height:min(82vh,680px);overflow:auto;padding:22px;border:1px solid #334155;border-radius:16px;background:#0b1220;box-shadow:0 24px 80px rgba(0,0,0,.55)}.heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}.title{margin:0;color:#f8fafc;font-size:17px;line-height:1.35;font-weight:700}.badge{flex:none;padding:5px 9px;border:1px solid;border-radius:999px;font-size:10px;font-weight:750;letter-spacing:.06em}.high{color:#fda4af;border-color:#7f1d1d;background:#451a22}.medium{color:#fdba74;border-color:#7c2d12;background:#3b2118}.low{color:#fde68a;border-color:#713f12;background:#332711}.findings{display:grid;gap:9px}.finding,.link-box{padding:12px;border:1px solid #243247;border-radius:10px;background:#111b2c}.finding p{margin:0;color:#cbd5e1;font-size:12px;line-height:1.55;overflow-wrap:anywhere}.finding p+p{margin-top:7px}.link-box{margin-top:12px}.link-row+.link-row{margin-top:11px}.link-label{display:block;margin-bottom:4px;color:#94a3b8;font-size:10px;font-weight:650}.link-value{display:block;color:#e2e8f0;font-size:12px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.actions button{min-height:36px;padding:0 13px;border:1px solid #475569;border-radius:8px;background:#172235;color:#e2e8f0;font:inherit;font-size:12px;font-weight:600;cursor:pointer}.actions .back{border-color:#9333ea;background:#7e22ce;color:#fff}.actions button:hover{filter:brightness(1.15)}.actions button:focus-visible{outline:2px solid #c084fc;outline-offset:2px}`;
+    css.textContent = `:host{all:initial;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI","Noto Sans Devanagari","Nirmala UI",Mangal,sans-serif;color:#e2e8f0}.scrim{position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,23,.76);backdrop-filter:blur(3px);display:grid;place-items:center;padding:20px}.dialog{width:min(520px,100%);max-height:min(82vh,680px);overflow:auto;padding:22px;border:1px solid #334155;border-radius:16px;background:#0b1220;box-shadow:0 24px 80px rgba(0,0,0,.55);overflow-wrap:anywhere}.heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}.title{margin:0;color:#f8fafc;font-size:17px;line-height:1.35;font-weight:700}.badge{flex:none;padding:5px 9px;border:1px solid;border-radius:999px;font-size:10px;font-weight:750;letter-spacing:.06em}.high{color:#fda4af;border-color:#7f1d1d;background:#451a22}.medium{color:#fdba74;border-color:#7c2d12;background:#3b2118}.low{color:#fde68a;border-color:#713f12;background:#332711}.findings{display:grid;gap:9px}.finding,.link-box{padding:12px;border:1px solid #243247;border-radius:10px;background:#111b2c;min-width:0}.finding p{margin:0;color:#cbd5e1;font-size:12px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-wrap}.finding p+p{margin-top:7px}.plain-note{margin-top:8px;padding:9px;border-left:2px solid #a855f7;background:rgb(126 34 206 / 10%);color:#ddd6fe;font-size:12px;line-height:1.55;overflow-wrap:anywhere}.plain-note strong{display:block;color:#e9d5ff}.plain-note p{margin-top:5px}.link-box{margin-top:12px}.link-row+.link-row{margin-top:11px}.link-label{display:block;margin-bottom:4px;color:#94a3b8;font-size:10px;font-weight:650}.link-value{display:block;color:#e2e8f0;font-size:12px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.actions button{min-height:36px;padding:7px 13px;border:1px solid #475569;border-radius:8px;background:#172235;color:#e2e8f0;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:normal}.actions .back{border-color:#9333ea;background:#7e22ce;color:#fff}.actions button:hover{filter:brightness(1.15)}.actions button:focus-visible{outline:2px solid #c084fc;outline-offset:2px}`;
     const box = document.createElement("section"); box.className = "scrim";
     const card = document.createElement("div"); card.className = "dialog"; card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-label", "SuSo Shield link warning");
     const heading = document.createElement("header"); heading.className = "heading";
-    const title = document.createElement("h2"); title.className = "title"; title.textContent = "SuSo Shield: this link was flagged";
+    const title = document.createElement("h2"); title.className = "title"; title.textContent = i18n.t("warningTitle");
     const badge = document.createElement("span"); badge.className = `badge ${mark.severity.toLowerCase()}`; badge.textContent = mark.severity; heading.append(title, badge); card.append(css, heading);
     const findings = document.createElement("div"); findings.className = "findings";
-    for (const f of mark.findings) { const item = document.createElement("article"); item.className = "finding"; const desc = document.createElement("p"); desc.textContent = f.description || ""; const evidence = document.createElement("p"); evidence.textContent = `Evidence: ${f.evidence || ""}`; const redirect = document.createElement("p"); redirect.textContent = `Redirect status: ${f.redirect_status || "UNVERIFIED"}`; item.append(desc, evidence, redirect); findings.append(item); }
+    for (const f of mark.findings) { const item = document.createElement("article"); item.className = "finding"; const desc = document.createElement("p"); desc.textContent = f.description || ""; const evidence = document.createElement("p"); evidence.textContent = `${i18n.t("evidence")}: ${f.evidence || ""}`; const redirect = document.createElement("p"); redirect.textContent = `${i18n.t("redirectStatus")}: ${f.redirect_status || "UNVERIFIED"}`; item.append(desc, evidence, redirect); if (i18n.getPlainMode()) { const explanation = i18n.explain(f.finding_type); const note = document.createElement("div"); note.className = "plain-note"; const simple = document.createElement("strong"); simple.textContent = i18n.t("simpleWords"); const friendlyTitle = document.createElement("p"); friendlyTitle.textContent = explanation.title; const what = document.createElement("p"); what.textContent = `${i18n.t("what")}: ${explanation.what}`; const todo = document.createElement("p"); todo.textContent = `${i18n.t("todo")}: ${explanation.todo}`; note.append(simple, friendlyTitle, what, todo); item.append(note); } findings.append(item); }
     card.append(findings);
     const details = document.createElement("div"); details.className = "link-box";
-    for (const [labelText, value] of [["Link text shows:", (a.innerText || a.textContent || "").slice(0, 300)], ["Link actually goes to:", mark.href.slice(0, 500)]]) { const row = document.createElement("div"); row.className = "link-row"; const label = document.createElement("span"); label.className = "link-label"; label.textContent = labelText; const text = document.createElement("span"); text.className = "link-value"; text.textContent = value; row.append(label, text); details.append(row); }
+    for (const [labelText, value] of [[i18n.t("linkTextShows"), (a.innerText || a.textContent || "").slice(0, 300)], [i18n.t("linkGoesTo"), mark.href.slice(0, 500)]]) { const row = document.createElement("div"); row.className = "link-row"; const label = document.createElement("span"); label.className = "link-label"; label.textContent = labelText; const text = document.createElement("span"); text.className = "link-value"; text.textContent = value; row.append(label, text); details.append(row); }
     card.append(details);
     const actions = document.createElement("div"); actions.className = "actions";
-    const back = document.createElement("button"); back.className = "back"; back.textContent = "Go back"; back.addEventListener("click", closeModal); actions.append(back);
-    if (ALLOW_CONTINUE) { const go = document.createElement("button"); go.textContent = "Continue anyway"; go.addEventListener("click", () => { allowedLinks.add(a); closeModal(); window.open(mark.href, "_blank", "noopener,noreferrer"); }); actions.append(go); }
-    const copy = document.createElement("button"); copy.textContent = "Copy link"; copy.addEventListener("click", () => navigator.clipboard?.writeText(mark.href).catch(() => {})); actions.append(copy); card.append(actions);
+    const back = document.createElement("button"); back.className = "back"; back.textContent = i18n.t("goBack"); back.addEventListener("click", closeModal); actions.append(back);
+    if (ALLOW_CONTINUE) { const go = document.createElement("button"); go.textContent = i18n.t("continueAnyway"); go.addEventListener("click", () => { allowedLinks.add(a); closeModal(); window.open(mark.href, "_blank", "noopener,noreferrer"); }); actions.append(go); }
+    const copy = document.createElement("button"); copy.textContent = i18n.t("copyLink"); copy.addEventListener("click", () => navigator.clipboard?.writeText(mark.href).catch(() => {})); actions.append(copy); card.append(actions);
     const key = (e) => { if (e.key === "Escape") { e.preventDefault(); closeModal(); } else if (e.key === "Tab") { e.preventDefault(); (document.activeElement === back ? card.querySelectorAll("button").item(1) : back).focus(); } };
-    root.addEventListener("keydown", key); box.append(card); root.append(box); document.documentElement.append(host); back.focus();
+    const langRoot = document.createElement("html"); langRoot.lang = i18n.getLang(); langRoot.append(box);
+    root.addEventListener("keydown", key); root.append(css, langRoot); document.documentElement.append(host); activeWarning = { anchor: a, mark }; back.focus();
   }
   function intercept(e) {
     try { const a = e.target?.closest?.("a[href]"); const mark = marks.get(a); if (!mark || !INTERCEPT_SEVERITIES.includes(mark.severity) || allowedLinks.has(a)) return; e.preventDefault(); e.stopImmediatePropagation(); warn(a, mark); } catch { }
@@ -101,6 +105,19 @@
   }
   chrome.runtime.onMessage.addListener((m) => { if (m?.type === "APPLY_GUARD") setState({ urls: m.urls, enabled }); if (m?.type === "SET_GUARD") setState(m); });
   chrome.storage.local.get({ clickGuardEnabled: true }, (v) => { enabled = v.clickGuardEnabled !== false; apply(); });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    if (changes.clickGuardEnabled) enabled = changes.clickGuardEnabled.newValue !== false;
+    if (changes.lang || changes.plainMode) {
+      const warning = activeWarning;
+      if (warning) { closeModal(); warn(warning.anchor, warning.mark); }
+      apply();
+    }
+  });
+  globalThis.SuSoI18n?.ready.then(() => {
+    const warning = activeWarning;
+    if (warning) { closeModal(); warn(warning.anchor, warning.mark); }
+  });
   document.addEventListener("click", intercept, true); document.addEventListener("auxclick", intercept, true);
   observer = new MutationObserver(schedule); observer.observe(document.documentElement, { childList: true, subtree: true });
 })();

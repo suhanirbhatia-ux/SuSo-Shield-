@@ -12,30 +12,52 @@
         <img src="icons/shield-48.png" alt="" width="28" height="28">
         <div>
           <h1>SuSo Shield</h1>
-          <p>Email phishing scan</p>
+          <p data-i18n="emailScan">Email phishing scan</p>
         </div>
       </header>
 
-      <label class="field-label" for="api-base-url">Backend URL</label>
+      <section class="preferences" data-i18n-aria="preferences" aria-label="Language and explanation settings">
+        <span class="preference-label" data-i18n="language">Language</span>
+        <div class="language-toggle" role="group" data-i18n-aria="language" aria-label="Language">
+          <button id="lang-en" type="button" aria-pressed="true">English</button>
+          <button id="lang-hi" type="button" aria-pressed="false">हिन्दी</button>
+          <button id="lang-mr" type="button" aria-pressed="false">मराठी</button>
+        </div>
+        <button id="plain-mode" class="plain-toggle" type="button" aria-pressed="true">Plain language: ON</button>
+      </section>
+
+      <label class="field-label" for="api-base-url" data-i18n="backendUrl">Backend URL</label>
       <div class="url-row">
         <input id="api-base-url" type="url" value="http://localhost:8000" spellcheck="false" autocomplete="url">
-        <button id="save-url" class="secondary" type="button">Save</button>
+        <button id="save-url" class="secondary" type="button" data-i18n="save">Save</button>
       </div>
       <p id="save-status" class="save-status" aria-live="polite"></p>
 
-      <button id="scan-email" class="primary" type="button">Scan this email</button>
-      <section class="guard-card" aria-label="Click Guard settings">
+      <button id="scan-email" class="primary" type="button" data-i18n="scanEmail">Scan this email</button>
+      <section class="guard-card" data-i18n-aria="clickGuardSettings" aria-label="Click Guard settings">
         <div class="guard-topline">
           <div class="guard-copy">
-            <span class="guard-title">Click Guard</span>
-            <span class="guard-description">Warns before you open links flagged by the analysis.</span>
+            <span class="guard-title" data-i18n="clickGuard">Click Guard</span>
+            <span class="guard-description" data-i18n="guardDescription">Warns before you open links flagged by the analysis.</span>
           </div>
-          <label class="switch" aria-label="Enable Click Guard">
+          <label class="switch" data-i18n-aria="enableGuard" aria-label="Enable Click Guard">
             <input id="click-guard" type="checkbox" checked>
             <span class="switch-track" aria-hidden="true"></span>
           </label>
         </div>
         <p id="guard-count" class="guard-count" aria-live="polite"></p>
+      </section>
+      <section class="memory-settings" data-i18n-aria="rememberSenders" aria-label="Remember senders on this device">
+        <label class="memory-toggle"><input id="remember-senders" type="checkbox" checked><span data-i18n="rememberSenders">Remember senders on this device</span></label>
+        <p class="memory-description" data-i18n="rememberSendersNote">Stores only sender addresses and past risk levels, on this device only.</p>
+        <div class="memory-clear-row">
+          <button id="clear-senders" class="subtle-button" type="button" data-i18n="clearSenderHistory">Clear sender history</button>
+          <span id="clear-confirm" class="clear-confirm hidden">
+            <span data-i18n="confirmClear">Clear all sender history?</span>
+            <button id="confirm-clear" class="danger-button" type="button" data-i18n="confirmClearYes">Confirm clear</button>
+            <button id="cancel-clear" class="subtle-button" type="button" data-i18n="cancel">Cancel</button>
+          </span>
+        </div>
       </section>
       <p id="status" class="status" role="status" aria-live="polite"></p>
 
@@ -44,11 +66,47 @@
           <span id="risk-level" class="badge">LOW</span>
           <span class="score"><strong id="risk-score">0</strong><span>/100</span></span>
         </div>
+        <section id="sender-note" class="sender-note hidden" aria-live="polite">
+          <h2 data-i18n="senderHistory">Sender history (context only, not part of the risk score)</h2>
+          <div id="sender-note-lines"></div>
+          <button id="forget-sender" class="subtle-button" type="button" data-i18n="forgetSender">Forget this sender</button>
+        </section>
         <p id="summary" class="summary"></p>
-        <h2>Top reasons</h2>
+        <h2 data-i18n="topReasons">Top reasons</h2>
         <ul id="reasons"></ul>
+        <div id="finding-sections"></div>
+        <button id="report-open" class="secondary report-open hidden" type="button" data-i18n="reportThis">Report this</button>
+        <section id="report-panel" class="report-panel hidden" data-i18n-aria="reportTitle" aria-label="Report summary">
+          <div class="report-heading"><h2 data-i18n="reportTitle">Report summary</h2><button id="report-close" class="subtle-button" type="button" data-i18n="close">Close</button></div>
+          <div class="report-options">
+            <label><input id="report-sender" type="checkbox" checked><span data-i18n="includeSender">Include sender address</span></label>
+            <label><input id="report-subject" type="checkbox"><span data-i18n="includeSubject">Include subject</span></label>
+            <label><input id="report-urls" type="checkbox" checked><span data-i18n="includeUrls">Include flagged URLs (defanged)</span></label>
+            <label><input id="report-evidence" type="checkbox"><span data-i18n="includeEvidence">Include evidence quotes</span></label>
+            <label><input id="report-id" type="checkbox" checked><span data-i18n="includeAnalysisId">Analysis ID</span></label>
+          </div>
+          <label class="field-label" for="report-preview" data-i18n="reportTitle">Report summary</label>
+          <textarea id="report-preview" readonly rows="12"></textarea>
+          <div class="report-actions">
+            <button id="copy-summary" class="secondary" type="button" data-i18n="copySummary">Copy summary</button>
+          <button id="email-report" class="primary" type="button" disabled data-i18n="emailIT">Email to IT team</button>
+          </div>
+          <p id="report-status" class="save-status" aria-live="polite"></p>
+          <label class="field-label" for="it-report-email" data-i18n="itEmailLabel">IT team email address</label>
+          <input id="it-report-email" type="email" autocomplete="email">
+          <p id="it-email-hint" class="save-status" data-i18n="addItEmail">Add an IT email address to enable this.</p>
+          <section class="official-channels">
+            <h3 data-i18n="officialChannels">Official reporting channels</h3>
+            <div id="official-channel-list"></div>
+            <p data-i18n="safetyTip">If you lost money, call 1930 immediately and contact your bank.</p>
+          </section>
+        </section>
       </section>
     </main>
+    <script src="i18n.js"></script>
+    <script src="sender-memory.js"></script>
+    <script src="report.js"></script>
+    <script src="report-config.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

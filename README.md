@@ -1,6 +1,6 @@
 # SuSo Shield
 
-SuSo Shield is an offline-first email phishing forensics workbench. Analyze a raw email or `.eml` file, inspect evidence-backed header, URL, and message-content findings, review a deterministic risk score, and download a PDF report. The web app does not open suspicious links or execute attachments.
+SuSo Shield is an offline-first email phishing forensics workbench. Analyze a raw email or `.eml` file, inspect header, URL, and message-content indicators with exact quoted evidence, review a deterministic risk score with clear reasons, and download a PDF report. The web app does not open suspicious links or execute attachments.
 
 ## Features
 
