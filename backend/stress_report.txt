@@ -1,0 +1,65 @@
+============================= test session starts =============================
+platform win32 -- Python 3.13.14, pytest-9.2.0, pluggy-1.7.0 -- D:\DCC\backend\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\DCC\backend
+plugins: anyio-4.11.0, timeout-2.4.0
+timeout: 60.0s
+timeout method: thread
+timeout func_only: False
+collecting ... collected 42 items
+
+tests/test_stress_phase1_5.py::test_random_garbage_never_crashes PASSED  [  2%]
+tests/test_stress_phase1_5.py::test_mutated_valid_email_never_crashes PASSED [  4%]
+tests/test_stress_phase1_5.py::test_weird_inputs[] PASSED                [  7%]
+tests/test_stress_phase1_5.py::test_weird_inputs[   ] PASSED             [  9%]
+tests/test_stress_phase1_5.py::test_weird_inputs[\n\n\n] PASSED          [ 11%]
+tests/test_stress_phase1_5.py::test_weird_inputs[\x00\x00\x00] PASSED    [ 14%]
+tests/test_stress_phase1_5.py::test_weird_inputs[Subject] PASSED         [ 16%]
+tests/test_stress_phase1_5.py::test_weird_inputs[From:] PASSED           [ 19%]
+tests/test_stress_phase1_5.py::test_weird_inputs[:::::] PASSED           [ 21%]
+tests/test_stress_phase1_5.py::test_weird_inputs[From: \xff\xfe bad] PASSED [ 23%]
+tests/test_stress_phase1_5.py::test_weird_inputs[Content-Type: multipart/mixed; boundary=\n\nx] PASSED [ 26%]
+tests/test_stress_phase1_5.py::test_weird_inputs[Content-Type: multipart/mixed; boundary=zz\n\n--zz\n--zz--] PASSED [ 28%]
+tests/test_stress_phase1_5.py::test_weird_inputs[Subject: =?UTF-8?B?!!!notbase64!!!?=\n\nbody] PASSED [ 30%]
+tests/test_stress_phase1_5.py::test_weird_inputs[Content-Type: text/plain; charset=made-up-charset\n\nhello] PASSED [ 33%]
+tests/test_stress_phase1_5.py::test_weird_inputs[From: a@example.com\r\nSubject: crlf\r\n\r\nbody\r\n] PASSED [ 35%]
+tests/test_stress_phase1_5.py::test_weird_inputs[\u202eSubject: rtl override\n\nbody \U0001f600] PASSED [ 38%]
+tests/test_stress_phase1_5.py::test_slowdown_payloads[payload0] PASSED   [ 40%]
+tests/test_stress_phase1_5.py::test_slowdown_payloads[payload1] PASSED   [ 42%]
+tests/test_stress_phase1_5.py::test_slowdown_payloads[payload2] PASSED   [ 45%]
+tests/test_stress_phase1_5.py::test_slowdown_payloads[payload3] PASSED   [ 47%]
+tests/test_stress_phase1_5.py::test_slowdown_payloads[payload4] PASSED   [ 50%]
+tests/test_stress_phase1_5.py::test_slowdown_payloads[payload5] PASSED   [ 52%]
+tests/test_stress_phase1_5.py::test_slowdown_payloads[payload6] PASSED   [ 54%]
+tests/test_stress_phase1_5.py::test_slowdown_payloads[payload7] PASSED   [ 57%]
+tests/test_stress_phase1_5.py::test_slowdown_payloads[payload8] PASSED   [ 59%]
+tests/test_stress_phase1_5.py::test_slowdown_payloads[payload9] PASSED   [ 61%]
+tests/test_stress_phase1_5.py::test_slowdown_payloads[payload10] PASSED  [ 64%]
+tests/test_stress_phase1_5.py::test_slowdown_payloads[payload11] PASSED  [ 66%]
+tests/test_stress_phase1_5.py::test_many_received_headers PASSED         [ 69%]
+tests/test_stress_phase1_5.py::test_five_megabyte_body PASSED            [ 71%]
+tests/test_stress_phase1_5.py::test_forged_auth_is_never_trusted PASSED  [ 73%]
+tests/test_stress_phase1_5.py::test_forged_fail_header_is_not_fail PASSED [ 76%]
+tests/test_stress_phase1_5.py::test_missing_auth_is_not_found PASSED     [ 78%]
+tests/test_stress_phase1_5.py::test_body_only_gives_nulls PASSED         [ 80%]
+tests/test_stress_phase1_5.py::test_upload_and_paste_identical PASSED    [ 83%]
+tests/test_stress_phase1_5.py::test_benign_has_zero_findings PASSED      [ 85%]
+tests/test_stress_phase1_5.py::test_duplicate_urls_counted_once PASSED   [ 88%]
+tests/test_stress_phase1_5.py::test_duplicate_phrases_counted_once PASSED [ 90%]
+tests/test_stress_phase1_5.py::test_html_mismatch_detected_with_both_values PASSED [ 92%]
+tests/test_stress_phase1_5.py::test_ip_at_and_lookalike_urls PASSED      [ 95%]
+tests/test_stress_phase1_5.py::test_credential_request_is_high_with_verbatim_evidence PASSED [ 97%]
+tests/test_stress_phase1_5.py::test_determinism_ten_runs PASSED          [100%]
+
+============================ slowest 10 durations =============================
+2.26s call     tests/test_stress_phase1_5.py::test_five_megabyte_body
+0.43s call     tests/test_stress_phase1_5.py::test_slowdown_payloads[payload6]
+0.42s call     tests/test_stress_phase1_5.py::test_slowdown_payloads[payload3]
+0.37s call     tests/test_stress_phase1_5.py::test_slowdown_payloads[payload5]
+0.30s call     tests/test_stress_phase1_5.py::test_random_garbage_never_crashes
+0.17s call     tests/test_stress_phase1_5.py::test_mutated_valid_email_never_crashes
+0.16s call     tests/test_stress_phase1_5.py::test_slowdown_payloads[payload8]
+0.11s call     tests/test_stress_phase1_5.py::test_slowdown_payloads[payload2]
+0.09s call     tests/test_stress_phase1_5.py::test_slowdown_payloads[payload7]
+0.08s call     tests/test_stress_phase1_5.py::test_slowdown_payloads[payload10]
+============================= 42 passed in 5.01s ==============================
