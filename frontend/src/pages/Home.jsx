@@ -2,7 +2,8 @@ import { useState } from 'react';
 import AnalysisProgress from '../components/AnalysisProgress';
 import EmailUpload from '../components/EmailUpload';
 import PasteEmail from '../components/PasteEmail';
-import { checkHealth } from '../services/api';
+import Results from '../components/Results';
+import { analyzeText, analyzeUpload, checkHealth } from '../services/api';
 
 const STATUS_BADGES = {
   idle: {
@@ -23,57 +24,13 @@ const STATUS_BADGES = {
   },
 };
 
-function buildMockAnalysisResponse(payload) {
-  const sourceLabel =
-    payload.type === 'file' ? payload.file.name : 'pasted-raw-email.eml';
-
-  return {
-    analysis_id: 'mock-day1-preview-001',
-    verdict: 'Suspicious',
-    risk_score: 72,
-    confidence: 0.86,
-    summary:
-      'Temporary Day 1 mock AnalysisResponse preview. Backend integration will replace this.',
-    email_metadata: {
-      source: sourceLabel,
-      from: 'security-alerts@example.test',
-      to: 'employee@example.com',
-      subject: 'URGENT: Account Suspension Notice',
-      date: '2026-12-15T10:15:00Z',
-    },
-    authentication: {
-      spf: 'fail',
-      dkim: 'none',
-      dmarc: 'fail',
-    },
-    signals: [
-      {
-        category: 'Urgency & Social Engineering',
-        severity: 'high',
-        description: 'Contains urgent account suspension language.',
-      },
-      {
-        category: 'Credential Request',
-        severity: 'high',
-        description: 'Requests password and MFA recovery verification.',
-      },
-    ],
-    urls: [
-      {
-        display_text: 'https://login-verify.example.test/auth/confirm',
-        href: 'https://login-verify.example.test/auth/confirm',
-        mismatch: false,
-      },
-    ],
-  };
-}
-
 export default function Home() {
   const [healthStatus, setHealthStatus] = useState('idle');
   const [healthDetails, setHealthDetails] = useState(null);
 
   const [activeTab, setActiveTab] = useState('upload');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisError, setAnalysisError] = useState('');
   const [analysisResult, setAnalysisResult] = useState(null);
 
   async function handleCheckHealth() {
@@ -87,7 +44,7 @@ export default function Home() {
         setHealthDetails(`HTTP ${result.status}`);
       } else {
         setHealthStatus('unhealthy');
-        setHealthDetails(`HTTP ${result.status}`);
+        setHealthDetails(result.error || `HTTP ${result.status}`);
       }
     } catch (error) {
       setHealthStatus('unhealthy');
@@ -97,18 +54,31 @@ export default function Home() {
     }
   }
 
-  function handleAnalyze(payload) {
+  async function handleAnalyze(payload) {
     setIsAnalyzing(true);
+    setAnalysisError('');
     setAnalysisResult(null);
 
-    setTimeout(() => {
-      setAnalysisResult(buildMockAnalysisResponse(payload));
+    try {
+      const data =
+        payload.type === 'file'
+          ? await analyzeUpload(payload.file)
+          : await analyzeText(payload.rawText);
+      setAnalysisResult(data);
+    } catch (error) {
+      setAnalysisError(
+        error instanceof Error
+          ? error.message
+          : 'Analysis failed. Please check that the backend is running.'
+      );
+    } finally {
       setIsAnalyzing(false);
-    }, 600);
+    }
   }
 
   function handleResetAnalysis() {
     setAnalysisResult(null);
+    setAnalysisError('');
     setIsAnalyzing(false);
   }
 
@@ -116,7 +86,7 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 px-4 py-10">
-      <div className="mx-auto w-full max-w-3xl space-y-6">
+      <div className="mx-auto w-full max-w-4xl space-y-6">
         <header className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -128,7 +98,7 @@ export default function Home() {
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <span
                 className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${badge.classes}`}
               >
@@ -151,70 +121,61 @@ export default function Home() {
           </div>
         </header>
 
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl space-y-5">
-          {!analysisResult && !isAnalyzing && (
-            <>
-              <div className="flex border-b border-slate-800 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('upload')}
-                  className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
-                    activeTab === 'upload'
-                      ? 'border-indigo-500 text-white'
-                      : 'border-transparent text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  Upload .eml File
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('paste')}
-                  className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
-                    activeTab === 'paste'
-                      ? 'border-indigo-500 text-white'
-                      : 'border-transparent text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  Paste Raw Email
-                </button>
-              </div>
-
-              {activeTab === 'upload' ? (
-                <EmailUpload onAnalyze={handleAnalyze} disabled={isAnalyzing} />
-              ) : (
-                <PasteEmail onAnalyze={handleAnalyze} disabled={isAnalyzing} />
-              )}
-            </>
-          )}
-
-          {isAnalyzing && <AnalysisProgress />}
-
-          {analysisResult && !isAnalyzing && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-lg font-semibold text-white">
-                    Mock AnalysisResponse Preview
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Temporary Day 1 JSON preview (Bible Section 3.1).
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleResetAnalysis}
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500"
-                >
-                  Run Another Analysis
-                </button>
-              </div>
-
-              <pre className="max-h-96 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-emerald-300">
-                {JSON.stringify(analysisResult, null, 2)}
-              </pre>
+        {!analysisResult && (
+          <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl space-y-5">
+            <div className="flex border-b border-slate-800 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('upload');
+                  setAnalysisError('');
+                }}
+                className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
+                  activeTab === 'upload'
+                    ? 'border-indigo-500 text-white'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Upload Email
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('paste');
+                  setAnalysisError('');
+                }}
+                className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
+                  activeTab === 'paste'
+                    ? 'border-indigo-500 text-white'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Paste Email
+              </button>
             </div>
-          )}
-        </section>
+
+            {analysisError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-500/40 bg-rose-950/30 px-4 py-3 text-xs font-medium text-rose-300"
+              >
+                {analysisError}
+              </div>
+            )}
+
+            {isAnalyzing ? (
+              <AnalysisProgress />
+            ) : activeTab === 'upload' ? (
+              <EmailUpload onAnalyze={handleAnalyze} disabled={isAnalyzing} />
+            ) : (
+              <PasteEmail onAnalyze={handleAnalyze} disabled={isAnalyzing} />
+            )}
+          </section>
+        )}
+
+        {analysisResult && !isAnalyzing && (
+          <Results result={analysisResult} onReset={handleResetAnalysis} />
+        )}
       </div>
     </main>
   );
