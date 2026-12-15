@@ -27,13 +27,9 @@ def test_frontend_origin_cors_preflight() -> None:
     assert "x-checkpoint" in response.headers["access-control-allow-headers"]
 
 
-def test_temporary_mock_matches_response_schema() -> None:
+def test_temporary_mock_route_was_removed_in_phase7() -> None:
     response = TestClient(app).get("/api/dev/mock-analysis")
-    assert response.status_code == 200
-    body = response.json()
-    assert body["analysis_id"] == "phase1-mock"
-    assert body["risk_level"] == "LOW"
-    assert body["headers"]["spf"]["status"] == "NOT_VERIFIED"
+    assert response.status_code == 404
 
 
 def test_validation_error_uses_generic_envelope() -> None:

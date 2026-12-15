@@ -79,7 +79,7 @@ def normalize_email(msg: Message) -> dict[str, Any]:
 
     plain_body = "\n".join(plain_chunks)
     html_body = "\n".join(html_chunks)
-    if not headers and not plain_body and not html_body:
+    if not headers and not plain_body.strip() and not html_body.strip():
         raise ValueError("No meaningful email content could be parsed.")
 
     metadata = {field: values[field] for field in _TEXT_FIELDS}

@@ -8,23 +8,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.schemas import (
-    AnalysisResponse,
-    AuthResult,
-    EmailMetadata,
-    HeadersAnalysis,
-    RoutingResult,
-)
+from app.errors import AppError
+from app.routes.analyze import router as analyze_router
+from app.routes.reports import router as reports_router
 
 logger = logging.getLogger(__name__)
-
-
-class AppError(Exception):
-    def __init__(self, status_code: int, code: str, message: str) -> None:
-        self.status_code = status_code
-        self.code = code
-        self.message = message
-        super().__init__(message)
 
 
 app = FastAPI(title="SuSo Shield API")
@@ -48,6 +36,15 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
 async def validation_error_handler(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
+    if any(
+        error.get("type") == "string_too_short"
+        and tuple(error.get("loc", ())) == ("body", "raw_email")
+        for error in exc.errors()
+    ):
+        return JSONResponse(
+            status_code=400,
+            content={"error": {"code": "EMPTY_INPUT", "message": "The pasted email is empty."}},
+        )
     return JSONResponse(
         status_code=422,
         content={"error": {"code": "VALIDATION_ERROR", "message": "Request validation failed."}},
@@ -86,26 +83,5 @@ async def health_check() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/api/dev/mock-analysis", response_model=AnalysisResponse)
-async def temporary_mock_analysis() -> AnalysisResponse:
-    """TEMPORARY Phase 1 fixture endpoint; remove in Phase 7."""
-    return AnalysisResponse(
-        analysis_id="phase1-mock",
-        created_at="2026-12-15T00:00:00Z",
-        email=EmailMetadata(
-            sender="sender@example.com",
-            recipient="recipient@example.org",
-            subject="Sample message",
-            date="Mon, 15 Dec 2026 00:00:00 +0000",
-        ),
-        risk_score=0,
-        risk_level="LOW",
-        summary="Temporary Phase 1 mock response.",
-        headers=HeadersAnalysis(
-            spf=AuthResult(status="NOT_VERIFIED", source="UNAVAILABLE", details="No trusted receiver result is available."),
-            dkim=AuthResult(status="NOT_VERIFIED", source="UNAVAILABLE", details="No trusted receiver result is available."),
-            dmarc=AuthResult(status="NOT_VERIFIED", source="UNAVAILABLE", details="No trusted receiver result is available."),
-            routing=RoutingResult(status="NOT_FOUND", details="Routing analysis is not implemented yet."),
-        ),
-        limitations=["Temporary mock data; no email has been analyzed."],
-    )
+app.include_router(analyze_router)
+app.include_router(reports_router)
