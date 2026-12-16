@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PLAIN } from '../data/plainLanguage';
 
 export function arcGeometry(score) {
   const radius = 56;
@@ -91,7 +92,11 @@ function displayField(value) {
     : value;
 }
 
-export default function RiskSummary({ result }) {
+export default function RiskSummary({
+  result,
+  noResultCount = 0,
+  advanced = false,
+}) {
   const riskLevel = result?.risk_level || 'LOW';
   const badgeClasses = getBadgeColor(riskLevel);
   const strokeClass = LEVEL_STROKE_CLASS[riskLevel] || 'stroke-level-low';
@@ -174,9 +179,23 @@ export default function RiskSummary({ result }) {
         </div>
       </div>
 
-      <p className="text-sm text-app-text leading-relaxed">
-        {displayField(result?.summary)}
-      </p>
+      {advanced ? (
+        <p className="text-sm text-app-text leading-relaxed">
+          {displayField(result?.summary)}
+        </p>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-base font-semibold text-app-text leading-snug">
+            {PLAIN.en.headlines[riskLevel] || PLAIN.en.headlines.LOW}
+          </p>
+          {noResultCount > 0 && (
+            <p className="text-xs text-app-muted">
+              {PLAIN.en.noResultLine(noResultCount)}
+            </p>
+          )}
+          <p className="text-xs text-app-muted">{PLAIN.en.notProofLine}</p>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-app-border bg-app-bg p-4 text-xs forced-border">
         <div>

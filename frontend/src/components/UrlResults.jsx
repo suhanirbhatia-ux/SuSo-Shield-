@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PLAIN, plainFor } from '../data/plainLanguage';
 import UrlAnatomy from './UrlAnatomy';
 
 const SEVERITY_CHIP_CLASSES = {
@@ -35,7 +36,7 @@ function SeverityIcon({ severity }) {
   );
 }
 
-export default function UrlResults({ urls = [] }) {
+export default function UrlResults({ urls = [], advanced = false }) {
   const [showDetails, setShowDetails] = useState(false);
   const [anatomyOpen, setAnatomyOpen] = useState({});
   const [expandedEvidence, setExpandedEvidence] = useState({});
@@ -52,20 +53,24 @@ export default function UrlResults({ urls = [] }) {
     <section className="rounded-2xl border border-app-border bg-app-surface p-6 space-y-4 forced-border">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-base font-semibold text-app-text">
-          URL Findings ({urls.length})
+          {advanced ? `URL Findings (${urls.length})` : `Links (${urls.length})`}
         </h3>
-        <button
-          type="button"
-          onClick={() => setShowDetails((prev) => !prev)}
-          className="rounded-lg border border-app-border bg-app-bg px-3 py-1.5 text-xs font-medium text-app-text transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus forced-border forced-focus"
-        >
-          {showDetails ? 'Hide URL Details' : 'View URL Details'}
-        </button>
+        {advanced && (
+          <button
+            type="button"
+            onClick={() => setShowDetails((prev) => !prev)}
+            className="rounded-lg border border-app-border bg-app-bg px-3 py-1.5 text-xs font-medium text-app-text transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus forced-border forced-focus"
+          >
+            {showDetails ? 'Hide URL Details' : 'View URL Details'}
+          </button>
+        )}
       </div>
 
       {urls.length === 0 ? (
         <p className="text-xs text-app-muted">
-          No URLs or URL findings were detected in this email.
+          {advanced
+            ? 'No URLs or URL findings were detected in this email.'
+            : PLAIN.en.emptyStates.section}
         </p>
       ) : (
         <div className="space-y-3">
@@ -77,36 +82,42 @@ export default function UrlResults({ urls = [] }) {
             const evidenceText = item.evidence || '';
             const isLongEvidence = evidenceText.length > 160;
             const isExpanded = !!expandedEvidence[key];
+            const plain = plainFor(item.finding_type);
 
             return (
               <div
                 key={key}
                 className="rounded-xl border border-app-border bg-app-bg p-4 space-y-3 forced-border"
               >
-                {/* (a) Evidence-first block */}
                 {evidenceText && (
-                  <div className="border-l-2 border-app-focus bg-app-surface px-3 py-2 rounded-r text-xs">
-                    <span className="evidence-quote font-mono text-app-text break-all">
-                      {isLongEvidence && !isExpanded
-                        ? `${evidenceText.slice(0, 160)}…`
-                        : evidenceText}
-                    </span>
-                    {isLongEvidence && (
-                      <button
-                        type="button"
-                        onClick={() => toggleEvidence(key)}
-                        className="ml-2 text-xs font-medium text-app-focus underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus forced-focus"
-                      >
-                        {isExpanded ? 'Show less' : 'Show full'}
-                      </button>
+                  <div className="border-l-2 border-app-focus bg-app-surface px-3 py-2 rounded-r text-xs space-y-1">
+                    {!advanced && (
+                      <p className="text-[11px] font-semibold text-app-muted">
+                        {PLAIN.en.labels.fromEmail}
+                      </p>
                     )}
+                    <div>
+                      <span className="evidence-quote font-mono text-app-text break-all">
+                        {isLongEvidence && !isExpanded
+                          ? `${evidenceText.slice(0, 160)}…`
+                          : evidenceText}
+                      </span>
+                      {isLongEvidence && (
+                        <button
+                          type="button"
+                          onClick={() => toggleEvidence(key)}
+                          className="ml-2 text-xs font-medium text-app-focus underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus forced-focus"
+                        >
+                          {isExpanded ? 'Show less' : 'Show full'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
 
-                {/* (b) Header row: severity chip + finding_type */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-app-text">
-                    {item.finding_type || 'URL Finding'}
+                  <span className="text-sm font-semibold text-app-text">
+                    {advanced ? item.finding_type || 'URL Finding' : plain.title}
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold forced-border ${severityStyle}`}
@@ -116,32 +127,49 @@ export default function UrlResults({ urls = [] }) {
                   </span>
                 </div>
 
-                {/* (c) Description */}
-                <p className="text-xs text-app-text">
-                  {item.description || 'No description provided.'}
-                </p>
+                {advanced ? (
+                  <p className="text-xs text-app-text">
+                    {item.description || 'No description provided.'}
+                  </p>
+                ) : (
+                  <div className="space-y-2 text-xs">
+                    <div>
+                      <p className="font-semibold text-app-muted">
+                        {PLAIN.en.labels.whatThisMeans}
+                      </p>
+                      <p className="text-app-text">{plain.what}</p>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-app-muted">
+                        {PLAIN.en.labels.whatYouCanDo}
+                      </p>
+                      <p className="text-app-text">{plain.todo}</p>
+                    </div>
+                  </div>
+                )}
 
-                {/* (d) URL, domain, redirect_status (plain text, non-clickable) */}
                 <code className="block break-all rounded border border-app-border bg-app-surface px-2.5 py-1.5 font-mono text-xs text-app-text forced-border">
                   {item.url || 'Unavailable'}
                 </code>
 
-                <div className="flex flex-wrap items-center gap-3 text-xs text-app-muted">
-                  <span>
-                    Domain:{' '}
-                    <span className="font-mono text-app-text">
-                      {item.domain || 'Unavailable'}
+                {advanced && (
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-app-muted">
+                    <span>
+                      Domain:{' '}
+                      <span className="font-mono text-app-text">
+                        {item.domain || 'Unavailable'}
+                      </span>
                     </span>
-                  </span>
-                  <span>
-                    Redirect:{' '}
-                    <span className="font-mono text-app-text">
-                      {item.redirect_status || 'UNVERIFIED'}
+                    <span>
+                      Redirect:{' '}
+                      <span className="font-mono text-app-text">
+                        {item.redirect_status || 'UNVERIFIED'}
+                      </span>
                     </span>
-                  </span>
-                </div>
+                  </div>
+                )}
 
-                {showDetails && (
+                {advanced && showDetails && (
                   <div className="border-t border-app-border pt-2 text-xs text-app-muted space-y-1">
                     <p>
                       Finding ID:{' '}
@@ -159,8 +187,12 @@ export default function UrlResults({ urls = [] }) {
                     className="rounded-lg border border-app-border bg-app-surface px-2.5 py-1 text-xs font-medium text-app-text transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus forced-border forced-focus"
                   >
                     {anatomyOpen[key]
-                      ? 'Hide link anatomy'
-                      : 'Show link anatomy'}
+                      ? advanced
+                        ? 'Hide link anatomy'
+                        : PLAIN.en.labels.hideLinkParts
+                      : advanced
+                        ? 'Show link anatomy'
+                        : PLAIN.en.labels.showLinkParts}
                   </button>
                 </div>
 

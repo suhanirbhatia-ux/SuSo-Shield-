@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PLAIN } from '../data/plainLanguage';
 
 const AUTH_STATUS_STYLES = {
   PASS: 'bg-chip-low-bg text-level-low border-level-low',
@@ -23,8 +24,56 @@ function StatusBadge({ status }) {
   );
 }
 
-export default function HeaderResults({ headers }) {
+export default function HeaderResults({
+  headers,
+  headerProblems = [],
+  advanced = false,
+}) {
   const [showDetails, setShowDetails] = useState(false);
+
+  if (!advanced) {
+    return (
+      <section className="rounded-2xl border border-app-border bg-app-surface p-6 space-y-4 forced-border">
+        <h3 className="text-base font-semibold text-app-text">
+          Sender &amp; Path Checks ({headerProblems.length})
+        </h3>
+        {headerProblems.length === 0 ? (
+          <p className="text-xs text-app-muted">
+            {PLAIN.en.emptyStates.section}
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {headerProblems.map((prob, idx) => {
+              const copy =
+                PLAIN.en.headerProblems[prob.kind] || PLAIN.en.fallback;
+              return (
+                <div
+                  key={`${prob.protocol}-${idx}`}
+                  className="rounded-xl border border-app-border bg-app-bg p-4 space-y-2 forced-border"
+                >
+                  <p className="text-sm font-semibold text-app-text">
+                    {copy.title}
+                  </p>
+                  <div className="space-y-1 text-xs">
+                    <p className="font-semibold text-app-muted">
+                      {PLAIN.en.labels.whatThisMeans}
+                    </p>
+                    <p className="text-app-text">{copy.what}</p>
+                  </div>
+                  <div className="space-y-1 text-xs">
+                    <p className="font-semibold text-app-muted">
+                      {PLAIN.en.labels.whatYouCanDo}
+                    </p>
+                    <p className="text-app-text">{copy.todo}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    );
+  }
 
   const authProtocols = [
     { key: 'spf', label: 'SPF', data: headers?.spf },

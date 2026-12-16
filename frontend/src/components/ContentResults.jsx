@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PLAIN, plainFor } from '../data/plainLanguage';
 
 const SEVERITY_CHIP_CLASSES = {
   LOW: 'bg-chip-low-bg text-level-low border-level-low',
@@ -34,7 +35,10 @@ function SeverityIcon({ severity }) {
   );
 }
 
-export default function ContentResults({ contentFindings = [] }) {
+export default function ContentResults({
+  contentFindings = [],
+  advanced = false,
+}) {
   const [showDetails, setShowDetails] = useState(false);
   const [expandedEvidence, setExpandedEvidence] = useState({});
 
@@ -46,20 +50,26 @@ export default function ContentResults({ contentFindings = [] }) {
     <section className="rounded-2xl border border-app-border bg-app-surface p-6 space-y-4 forced-border">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-base font-semibold text-app-text">
-          Content Findings ({contentFindings.length})
+          {advanced
+            ? `Content Findings (${contentFindings.length})`
+            : `Email Message (${contentFindings.length})`}
         </h3>
-        <button
-          type="button"
-          onClick={() => setShowDetails((prev) => !prev)}
-          className="rounded-lg border border-app-border bg-app-bg px-3 py-1.5 text-xs font-medium text-app-text transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus forced-border forced-focus"
-        >
-          {showDetails ? 'Hide Content Details' : 'View Content Details'}
-        </button>
+        {advanced && (
+          <button
+            type="button"
+            onClick={() => setShowDetails((prev) => !prev)}
+            className="rounded-lg border border-app-border bg-app-bg px-3 py-1.5 text-xs font-medium text-app-text transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus forced-border forced-focus"
+          >
+            {showDetails ? 'Hide Content Details' : 'View Content Details'}
+          </button>
+        )}
       </div>
 
       {contentFindings.length === 0 ? (
         <p className="text-xs text-app-muted">
-          No suspicious content findings were flagged.
+          {advanced
+            ? 'No suspicious content findings were flagged.'
+            : PLAIN.en.emptyStates.section}
         </p>
       ) : (
         <div className="space-y-3">
@@ -71,36 +81,44 @@ export default function ContentResults({ contentFindings = [] }) {
             const evidenceText = item.evidence || '';
             const isLongEvidence = evidenceText.length > 160;
             const isExpanded = !!expandedEvidence[key];
+            const plain = plainFor(item.finding_type);
 
             return (
               <div
                 key={key}
                 className="rounded-xl border border-app-border bg-app-bg p-4 space-y-3 forced-border"
               >
-                {/* (a) Evidence-first block */}
                 {evidenceText && (
-                  <div className="border-l-2 border-app-focus bg-app-surface px-3 py-2 rounded-r text-xs">
-                    <span className="evidence-quote font-mono text-app-text break-all">
-                      {isLongEvidence && !isExpanded
-                        ? `${evidenceText.slice(0, 160)}…`
-                        : evidenceText}
-                    </span>
-                    {isLongEvidence && (
-                      <button
-                        type="button"
-                        onClick={() => toggleEvidence(key)}
-                        className="ml-2 text-xs font-medium text-app-focus underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus forced-focus"
-                      >
-                        {isExpanded ? 'Show less' : 'Show full'}
-                      </button>
+                  <div className="border-l-2 border-app-focus bg-app-surface px-3 py-2 rounded-r text-xs space-y-1">
+                    {!advanced && (
+                      <p className="text-[11px] font-semibold text-app-muted">
+                        {PLAIN.en.labels.fromEmail}
+                      </p>
                     )}
+                    <div>
+                      <span className="evidence-quote font-mono text-app-text break-all">
+                        {isLongEvidence && !isExpanded
+                          ? `${evidenceText.slice(0, 160)}…`
+                          : evidenceText}
+                      </span>
+                      {isLongEvidence && (
+                        <button
+                          type="button"
+                          onClick={() => toggleEvidence(key)}
+                          className="ml-2 text-xs font-medium text-app-focus underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus forced-focus"
+                        >
+                          {isExpanded ? 'Show less' : 'Show full'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
 
-                {/* (b) Header row: severity chip + finding_type */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-app-text">
-                    {item.finding_type || 'Content Finding'}
+                  <span className="text-sm font-semibold text-app-text">
+                    {advanced
+                      ? item.finding_type || 'Content Finding'
+                      : plain.title}
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold forced-border ${severityStyle}`}
@@ -110,12 +128,28 @@ export default function ContentResults({ contentFindings = [] }) {
                   </span>
                 </div>
 
-                {/* (c) Description */}
-                <p className="text-xs text-app-text">
-                  {item.description || 'No description provided.'}
-                </p>
+                {advanced ? (
+                  <p className="text-xs text-app-text">
+                    {item.description || 'No description provided.'}
+                  </p>
+                ) : (
+                  <div className="space-y-2 text-xs">
+                    <div>
+                      <p className="font-semibold text-app-muted">
+                        {PLAIN.en.labels.whatThisMeans}
+                      </p>
+                      <p className="text-app-text">{plain.what}</p>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-app-muted">
+                        {PLAIN.en.labels.whatYouCanDo}
+                      </p>
+                      <p className="text-app-text">{plain.todo}</p>
+                    </div>
+                  </div>
+                )}
 
-                {showDetails && (
+                {advanced && showDetails && (
                   <div className="border-t border-app-border pt-2 text-xs text-app-muted">
                     Finding ID:{' '}
                     <span className="font-mono text-app-text">
