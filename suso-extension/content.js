@@ -103,7 +103,47 @@
     return null;
   }
 
+  function highlightEvidence(quote) {
+    if (typeof quote !== "string" || !quote) return false;
+    const roots = [
+      ...document.querySelectorAll("[role='main'] .a3s.aiL, [role='main'] .a3s, [data-testid='message-body'], [aria-label='Message body'], [role='document'] .allowTextSelection")
+    ];
+    const root = roots.filter((node) => node.getClientRects().length).at(-1) || roots.at(-1);
+    if (!root) return false;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) { return node.parentElement?.closest("script, style, [data-suso-banner-host]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; }
+    });
+    const nodes = [];
+    let combined = "";
+    while (walker.nextNode()) { const node = walker.currentNode; nodes.push({ node, start: combined.length }); combined += node.data; }
+    const index = combined.indexOf(quote);
+    if (index < 0) return false;
+    const startNode = nodes.find(({ node, start }) => index >= start && index < start + node.data.length);
+    const endIndex = index + quote.length;
+    const endNode = nodes.find(({ node, start }) => endIndex > start && endIndex <= start + node.data.length);
+    if (!startNode || !endNode) return false;
+    const range = document.createRange();
+    range.setStart(startNode.node, index - startNode.start);
+    range.setEnd(endNode.node, endIndex - endNode.start);
+    const target = startNode.node.parentElement;
+    const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+    target?.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
+    if (globalThis.CSS?.highlights && typeof globalThis.Highlight === "function") {
+      let style = document.getElementById("suso-evidence-highlight-style");
+      if (!style) { style = document.createElement("style"); style.id = "suso-evidence-highlight-style"; style.textContent = "::highlight(suso-email-evidence){background:#ffe36e;color:#111;text-decoration:underline 2px}"; document.documentElement.append(style); }
+      CSS.highlights.set("suso-email-evidence", new Highlight(range));
+      setTimeout(() => CSS.highlights.delete("suso-email-evidence"), 5000);
+      return true;
+    }
+    const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range);
+    return Boolean(selection?.rangeCount);
+  }
+
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type === "SUSO_SHOW_EVIDENCE") {
+      try { sendResponse({ ok: highlightEvidence(message.evidence) }); } catch { sendResponse({ ok: false }); }
+      return false;
+    }
     if (message?.type !== "SUSO_EXTRACT_OPEN_EMAIL") return false;
     try {
       const email = extractOpenEmail();

@@ -16,10 +16,12 @@
     if (!scans.length) return { lines: [t("memoryFirst"), t("memoryLimit")], earlierCount: 0 };
     const counts = {};
     for (const scan of scans) counts[scan.level] = (counts[scan.level] || 0) + 1;
-    const levels = Object.entries(counts).map(([level, count]) => `${count} ${level}`).join(", ");
+    const levelKeys = { LOW: "levelLow", MEDIUM: "levelMedium", HIGH: "levelHigh", CRITICAL: "levelCritical" };
+    const label = (level) => levelKeys[level] ? t(levelKeys[level]) : t("warningSign");
+    const levels = Object.entries(counts).map(([level, count]) => `${count} ${label(level)}`).join(", ");
     const lines = [t("memoryEarlier", { n: scans.length }), t("memoryBreakdown", { levels }), t("memoryLimit")];
     if ((counts.HIGH || 0) + (counts.CRITICAL || 0) > 0) {
-      const prior = [counts.HIGH ? `${counts.HIGH} HIGH` : "", counts.CRITICAL ? `${counts.CRITICAL} CRITICAL` : ""].filter(Boolean).join(" / ");
+      const prior = [counts.HIGH ? `${counts.HIGH} ${label("HIGH")}` : "", counts.CRITICAL ? `${counts.CRITICAL} ${label("CRITICAL")}` : ""].filter(Boolean).join(" / ");
       lines.splice(2, 0, t("memoryPriorHigh", { levels: prior }));
     }
     return { lines, earlierCount: scans.length };

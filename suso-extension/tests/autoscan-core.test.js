@@ -1,0 +1,16 @@
+const assert = require("node:assert/strict");
+const { isMessageViewUrl, deriveMessageKey, makeCache, createScanController } = require("../autoscan-core.js");
+const g = (hash) => `https://mail.google.com/mail/u/0/${hash}`;
+for (const h of ["#inbox", "#sent", "#label/Work", "#search/test", "#settings/general"]) assert.equal(isMessageViewUrl(g(h), "gmail"), false);
+for (const h of ["#inbox/FMfcgzGxxxxxxxxxxxxx", "#label/Work/FMfcgzxxxx", "#search/test/FMfcgzxxxx"]) assert.equal(isMessageViewUrl(g(h), "gmail"), true);
+assert.equal(isMessageViewUrl("https://outlook.office.com/mail/inbox", "outlook"), false);
+assert.equal(isMessageViewUrl("https://outlook.office.com/mail/inbox/id/abc", "outlook"), true);
+assert.equal(isMessageViewUrl("garbage", "gmail"), "unknown");
+assert.doesNotThrow(() => isMessageViewUrl("%", "gmail"));
+const key = deriveMessageKey({ provider: "gmail", url: "bad", bodyHash: "digest", subject: "secret subject", sender: "secret sender" });
+assert.equal(key, "gmail|digest"); assert.ok(!key.includes("secret"));
+let time = 0; const cache = makeCache(2, 10, () => time);
+cache.set("a", 1); cache.set("b", 2); assert.equal(cache.get("a"), 1); cache.set("c", 3); assert.equal(cache.has("b"), false); assert.equal(cache.size, 2); time = 11; assert.equal(cache.get("a"), undefined);
+let now = 0; const ctl = createScanController({ debounceMs: 5, stableMs: 3, minGapMs: 10, now: () => now });
+assert.equal(ctl.onCandidate("k", "f"), "wait"); assert.equal(ctl.ready(), false); now = 5; assert.equal(ctl.ready(), true); assert.ok(ctl.markStarted("k")); assert.equal(ctl.onCandidate("k", "f"), "ignore"); ctl.markDone("k", true); assert.equal(ctl.onCandidate("k", "f"), "ignore");
+console.log("autoscan core tests passed");

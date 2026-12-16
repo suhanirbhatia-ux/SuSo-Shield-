@@ -1,0 +1,66 @@
+:root,
+:host {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --surface: #F8FAFC;
+  --text: #0F172A;
+  --muted-text: #475569;
+  --border: #808F9E;
+  --focus: #1D4ED8;
+  --risk-low: #15803D;
+  --risk-medium: #B45309;
+  --risk-high: #C2410C;
+  --risk-critical: #B91C1C;
+  --risk-low-chip: #F0FDF4;
+  --risk-medium-chip: #FFFBEB;
+  --risk-high-chip: #FFF7ED;
+  --risk-critical-chip: #FEF2F2;
+  --primary-text: #FFFFFF;
+  --surface-shadow: 0 5px 18px rgb(15 23 42 / 14%);
+  --scrim: rgb(15 23 42 / 72%);
+}
+
+:root[data-theme="dark"],
+:host([data-theme="dark"]) {
+  color-scheme: dark;
+  --bg: #1F1F1F;
+  --surface: #2B2B2B;
+  --text: #E8EAED;
+  --muted-text: #AEB6C2;
+  --border: #737A86;
+  --focus: #93C5FD;
+  --risk-low: #4ADE80;
+  --risk-medium: #FBBF24;
+  --risk-high: #FB923C;
+  --risk-critical: #F87171;
+  --risk-low-chip: #173421;
+  --risk-medium-chip: #392F13;
+  --risk-high-chip: #3B2618;
+  --risk-critical-chip: #3B1C20;
+  --primary-text: #0F172A;
+  --surface-shadow: 0 5px 18px rgb(0 0 0 / 28%);
+  --scrim: rgb(0 0 0 / 76%);
+}
+
+@media (forced-colors: active) {
+  :root,
+  :host {
+    --bg: Canvas;
+    --surface: Canvas;
+    --text: CanvasText;
+    --muted-text: CanvasText;
+    --border: CanvasText;
+    --focus: Highlight;
+    --risk-low: CanvasText;
+    --risk-medium: CanvasText;
+    --risk-high: CanvasText;
+    --risk-critical: CanvasText;
+    --risk-low-chip: Canvas;
+    --risk-medium-chip: Canvas;
+    --risk-high-chip: Canvas;
+    --risk-critical-chip: Canvas;
+    --primary-text: HighlightText;
+    --surface-shadow: none;
+    --scrim: Canvas;
+  }
+}

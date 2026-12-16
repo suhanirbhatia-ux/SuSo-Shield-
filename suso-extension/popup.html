@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>SuSo Shield</title>
+    <link rel="stylesheet" href="theme.css">
     <link rel="stylesheet" href="popup.css">
   </head>
   <body>
@@ -12,7 +13,7 @@
         <img src="icons/shield-48.png" alt="" width="28" height="28">
         <div>
           <h1>SuSo Shield</h1>
-          <p data-i18n="emailScan">Email phishing scan</p>
+          <p data-i18n="emailScan">Email warning check</p>
         </div>
       </header>
 
@@ -23,7 +24,14 @@
           <button id="lang-hi" type="button" aria-pressed="false">हिन्दी</button>
           <button id="lang-mr" type="button" aria-pressed="false">मराठी</button>
         </div>
-        <button id="plain-mode" class="plain-toggle" type="button" aria-pressed="true">Plain language: ON</button>
+        <label class="memory-toggle"><input id="advanced-view" type="checkbox"><span data-i18n="advancedOff">Advanced details: OFF</span></label>
+        <label class="theme-control" for="theme-mode"><span data-i18n="theme">Theme</span>
+          <select id="theme-mode" data-i18n-aria="theme" aria-label="Theme">
+            <option value="auto" data-i18n="themeAuto">Auto</option>
+            <option value="light" data-i18n="themeLight">Light</option>
+            <option value="dark" data-i18n="themeDark">Dark</option>
+          </select>
+        </label>
       </section>
 
       <label class="field-label" for="api-base-url" data-i18n="backendUrl">Backend URL</label>
@@ -62,22 +70,31 @@
       <p id="status" class="status" role="status" aria-live="polite"></p>
 
       <section id="result" class="result hidden" aria-live="polite">
-        <div class="score-row">
-          <span id="risk-level" class="badge">LOW</span>
-          <span class="score"><strong id="risk-score">0</strong><span>/100</span></span>
-        </div>
+        <div class="score-row"><div id="risk-gauge"></div></div>
+        <p id="level-headline" class="level-headline"></p>
+        <p id="no-result-line" class="honesty-line hidden"></p>
+        <p class="honesty-line" data-i18n="automatedCaveat">This is an automated check, not proof.</p>
         <section id="sender-note" class="sender-note hidden" aria-live="polite">
-          <h2 data-i18n="senderHistory">Sender history (context only, not part of the risk score)</h2>
+          <h2 data-i18n="senderHistory">Past checks for this sender</h2>
           <div id="sender-note-lines"></div>
           <button id="forget-sender" class="subtle-button" type="button" data-i18n="forgetSender">Forget this sender</button>
         </section>
-        <p id="summary" class="summary"></p>
-        <h2 data-i18n="topReasons">Top reasons</h2>
-        <ul id="reasons"></ul>
-        <div id="finding-sections"></div>
+        <nav id="problem-tabs" class="problem-tabs" role="tablist" data-i18n-aria="problemGroups" aria-label="Problem groups"></nav>
+        <div id="finding-sections" class="problem-list"></div>
+        <section id="advanced-dashboard" class="advanced-dashboard hidden">
+          <p id="summary" class="summary"></p>
+          <h2 data-i18n="topReasons">Top reasons</h2>
+          <ul id="reasons"></ul>
+          <div id="advanced-sections"></div>
+        </section>
         <button id="report-open" class="secondary report-open hidden" type="button" data-i18n="reportThis">Report this</button>
+        <div class="result-actions">
+          <button id="download-pdf" class="secondary" type="button" data-i18n="downloadPdf">Download PDF</button>
+          <button id="run-another" class="secondary" type="button" data-i18n="runAnother">Run another</button>
+        </div>
         <section id="report-panel" class="report-panel hidden" data-i18n-aria="reportTitle" aria-label="Report summary">
           <div class="report-heading"><h2 data-i18n="reportTitle">Report summary</h2><button id="report-close" class="subtle-button" type="button" data-i18n="close">Close</button></div>
+          <p data-i18n="reportIntro">This is the full technical report. Share it with your IT team or a reporting office.</p>
           <div class="report-options">
             <label><input id="report-sender" type="checkbox" checked><span data-i18n="includeSender">Include sender address</span></label>
             <label><input id="report-subject" type="checkbox"><span data-i18n="includeSubject">Include subject</span></label>
@@ -88,6 +105,7 @@
           <label class="field-label" for="report-preview" data-i18n="reportTitle">Report summary</label>
           <textarea id="report-preview" readonly rows="12"></textarea>
           <div class="report-actions">
+            <button id="report-download-pdf" class="secondary" type="button" data-i18n="downloadPdf">Download PDF</button>
             <button id="copy-summary" class="secondary" type="button" data-i18n="copySummary">Copy summary</button>
           <button id="email-report" class="primary" type="button" disabled data-i18n="emailIT">Email to IT team</button>
           </div>
@@ -107,6 +125,13 @@
     <script src="sender-memory.js"></script>
     <script src="report.js"></script>
     <script src="report-config.js"></script>
+    <script src="problems.js"></script>
+    <script src="view-model.js"></script>
+    <script src="url-anatomy.js"></script>
+    <script src="url-anatomy-ui.js"></script>
+    <script src="theme.js"></script>
+    <script src="gauge.js"></script>
+    <script src="loading.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

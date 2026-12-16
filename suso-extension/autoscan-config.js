@@ -1,0 +1,1 @@
+const AUTO_SCAN_FEATURE_ENABLED = true;

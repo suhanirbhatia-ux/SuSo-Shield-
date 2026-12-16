@@ -20,7 +20,7 @@
         "https://outlook.live.com/*",
         "https://outlook.office.com/*"
       ],
-      "js": ["i18n.js", "guard.js", "content.js"],
+      "js": ["i18n.js", "problems.js", "url-anatomy.js", "url-anatomy-ui.js", "theme.js", "gauge.js", "loading.js", "banner.js", "guard.js", "content.js", "autoscan-config.js", "autoscan-core.js", "autoscan.js"],
       "run_at": "document_idle"
     }
   ],
@@ -37,5 +37,9 @@
     "16": "icons/shield-16.png",
     "48": "icons/shield-48.png",
     "128": "icons/shield-128.png"
-  }
+  },
+  "web_accessible_resources": [{
+    "resources": ["theme.css"],
+    "matches": ["https://mail.google.com/*", "https://outlook.live.com/*", "https://outlook.office.com/*"]
+  }]
 }

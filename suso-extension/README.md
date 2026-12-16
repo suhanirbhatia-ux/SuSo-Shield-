@@ -6,6 +6,12 @@ This unpacked Manifest V3 extension reads the currently open message in Gmail or
 
 Click Guard is enabled by default and can be switched off in the popup. It outlines only message-body links reported in the backend response. Matching unwraps Google `url?q=` and `data-saferedirecturl`, compares normalized URLs exactly, then allows an exact hostname match against a finding's non-null `domain`. The extension performs string matching only and does not infer URL risks. HIGH and MEDIUM matches show a warning; LOW matches are marked without interception. `ALLOW_CONTINUE` in `guard.js` controls whether the dialog offers **Continue anyway** (default `true`); continuing opens a new tab only after the user clicks that button.
 
+## Link anatomy
+
+The warning dialog shows a default-open **Link anatomy** section for the normalized destination of each matching backend finding. A second, collapsed view appears when the message's visible link text itself parses as a web URL. The popup has a **Show link anatomy** toggle on each URL finding card. These views split the displayed string into scheme, user information, host labels, port, path, query, and fragment. Only host labels matching the backend finding's `domain` receive the **Reported by analysis** style; exact evidence substrings receive a separate dotted underline. The parser is local string handling only: it does not fetch, resolve, preview, open, or follow any URL.
+
+Spaces, quotes, backslashes, and hidden Unicode characters remain visible as text; hidden characters are rendered as `⟦U+XXXX⟧` markers. Encoded paths may include a separate decoded display-only line. Long values can be expanded with in-view toggles. A non-web scheme is shown as raw text with a **Not a web link** note.
+
 ## Load the extension
 
 1. Open `chrome://extensions` in Chrome and turn on **Developer mode**.
@@ -27,13 +33,33 @@ The popup starts in English with **Plain language: ON**. Use **English**, **ह�
 
 Original backend summaries, reasons, finding descriptions, evidence, status values, scores, and limitations remain as returned. Friendly notes are added underneath findings. Unknown `finding_type` values use the generic safety note. Email-derived and backend-derived text is inserted as text nodes.
 
-To add a finding type, first confirm that the backend analyzer emits it, add it to `i18n/FINDING_TYPES.md`, then add `{ title, what, todo }` under that key in both `EXPLANATIONS.en` and `EXPLANATIONS.hi` in `i18n.js`. Keep explanations general and do not repeat evidence quotes. Verify the inventory and translations with:
+To add a finding type, first confirm that the backend analyzer emits it, add it to `i18n/FINDING_TYPES.md`, then add `{ title, what, todo }` under that key in `EXPLANATIONS.en`, `EXPLANATIONS.hi`, and `EXPLANATIONS.mr` in `i18n.js`. Keep explanations general and do not repeat evidence quotes. Verify the inventory and translations with:
 
 ```sh
 node suso-extension/i18n/check-i18n.js
 ```
 
 The fixed status vocabulary and its glossary are checked by the same script.
+
+## Design, themes, and motion
+
+All shared color tokens are defined in `theme.css`; popup styles and the existing Shadow DOM surfaces read those variables. In **Auto**, the popup follows the operating system color preference. In-page surfaces estimate Gmail or Outlook's theme from the computed message background, falling back to the operating system setting when the page color is transparent or unreadable. Photo backgrounds and overlays can make that estimate unreliable; choose **Light** or **Dark** in the popup when needed. The choice is saved in `chrome.storage.local` as `themeMode`. In-page surfaces update after page theme or message changes.
+
+The result banner appears in the webmail page after a popup-triggered scan; this extension does not automatically scan messages when opened. The popup and banner show an indeterminate scan line with **Analysing…**, changing to **Still working…** after eight seconds. If the backend request fails, the popup keeps its existing error state and the banner closes. The score number is shown at its returned value while only the gauge arc animates. With the operating system's reduced-motion setting enabled, the arc is immediate and loading is static. Windows forced-colors mode uses system colors and visible borders.
+
+Finding cards put the exact backend evidence in a monospace block first, followed by severity/type and the backend description. Long evidence can be expanded. Localized finding titles and plain-language notes appear when available; the raw backend finding type remains visible alongside a localized title.
+
+## Run checks
+
+These dependency-free Node checks cover token contrast in both themes, gauge geometry, page-theme luminance parsing, existing extension helpers, and localization completeness:
+
+```sh
+node suso-extension/tests/contrast.test.js
+node suso-extension/tests/sender-memory.test.js
+node suso-extension/tests/report.test.js
+node suso-extension/tests/url-anatomy.test.js
+node suso-extension/i18n/check-i18n.js
+```
 
 ## Sender Memory
 
@@ -47,7 +73,7 @@ Official reporting contacts are static in `report-config.js`, dated **2026-12-16
 
 ## Reload and manual checks
 
-After updating, open `chrome://extensions`, click **Reload** on SuSo Shield, then refresh the Gmail tab and open a message. Scan it from the popup before checking Click Guard. For this change, verify English/Hindi/Marathi switching and the Sender Memory and Report This flows. Run the pure JavaScript tests and localization check with `node suso-extension/tests/sender-memory.test.js`, `node suso-extension/tests/report.test.js`, and `node suso-extension/i18n/check-i18n.js`.
+After updating, open `chrome://extensions`, click **Reload** on SuSo Shield, then refresh the Gmail tab and open a message. Scan it from the popup before checking Click Guard. For this change, verify English/Hindi/Marathi switching, Link anatomy, Sender Memory, and Report This. Run the pure JavaScript tests and localization check with `node suso-extension/tests/sender-memory.test.js`, `node suso-extension/tests/report.test.js`, `node suso-extension/tests/url-anatomy.test.js`, and `node suso-extension/i18n/check-i18n.js`.
 
 - Use an example/reserved IP-literal URL; confirm the outline and warning show backend description and evidence.
 - Use an HTML link with visible `example.com` and href `example.test`; confirm it is flagged only when the backend reports it, and both values appear as plain text.

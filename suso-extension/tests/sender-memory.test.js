@@ -12,13 +12,14 @@ const translate = (key, values = {}) => ({
   memoryEarlier: `earlier ${values.n}`,
   memoryBreakdown: `breakdown ${values.levels}`,
   memoryPriorHigh: `prior ${values.levels}`,
-  memoryLimit: "limitation"
+  memoryLimit: "limitation",
+  levelLow: "Low", levelMedium: "Medium", levelHigh: "High", levelCritical: "Critical", warningSign: "Warning sign"
 }[key]);
 assert.deepEqual(memory.buildMemoryNote([], translate).lines, ["first", "limitation"]);
 const mixedNote = memory.buildMemoryNote([{ level: "HIGH" }, { level: "LOW" }], translate).lines.join("\n");
 assert.match(mixedNote, /earlier 2/);
-assert.match(mixedNote, /1 HIGH, 1 LOW/);
-assert.match(mixedNote, /prior 1 HIGH/);
+assert.match(mixedNote, /1 High, 1 Low/);
+assert.match(mixedNote, /prior 1 High/);
 const lowNote = memory.buildMemoryNote([{ level: "LOW" }], translate).lines.join(" ");
 assert.doesNotMatch(lowNote, /safe|trusted/i);
 assert.match(lowNote, /limitation/);

@@ -11,14 +11,19 @@ const guardCount = document.getElementById("guard-count");
 const langEnglish = document.getElementById("lang-en");
 const langHindi = document.getElementById("lang-hi");
 const langMarathi = document.getElementById("lang-mr");
-const plainToggle = document.getElementById("plain-mode");
+const advancedToggle = document.getElementById("advanced-view");
+const themeSelect = document.getElementById("theme-mode");
 const findingSections = document.getElementById("finding-sections");
+const advancedSections = document.getElementById("advanced-sections");
 const rememberToggle = document.getElementById("remember-senders");
 const senderNote = document.getElementById("sender-note");
 const senderNoteLines = document.getElementById("sender-note-lines");
 const reportPanel = document.getElementById("report-panel");
 let currentResult = null;
 let currentSenderMemory = null;
+
+globalThis.SuSoTheme.initializePopup().then((mode) => { themeSelect.value = mode; });
+themeSelect.addEventListener("change", () => globalThis.SuSoTheme.setMode(themeSelect.value));
 
 function applyLabels() {
   document.documentElement.lang = i18n.getLang();
@@ -31,8 +36,8 @@ function applyLabels() {
   langEnglish.setAttribute("aria-pressed", String(i18n.getLang() === "en"));
   langHindi.setAttribute("aria-pressed", String(i18n.getLang() === "hi"));
   langMarathi.setAttribute("aria-pressed", String(i18n.getLang() === "mr"));
-  plainToggle.textContent = i18n.t(i18n.getPlainMode() ? "plainOn" : "plainOff");
-  plainToggle.setAttribute("aria-pressed", String(i18n.getPlainMode()));
+  advancedToggle.checked = i18n.getAdvancedView();
+  advancedToggle.nextElementSibling.textContent = i18n.t(i18n.getAdvancedView() ? "advancedOn" : "advancedOff");
   if (document.getElementById("official-channel-list")) renderOfficialChannels();
 }
 
@@ -48,11 +53,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.apiBaseUrl) apiInput.value = changes.apiBaseUrl.newValue || DEFAULT_API_BASE_URL;
   if (changes.clickGuardEnabled) guardToggle.checked = changes.clickGuardEnabled.newValue !== false;
+  if (changes.themeMode) themeSelect.value = changes.themeMode.newValue || "auto";
   if (changes.rememberSenders) {
     rememberToggle.checked = changes.rememberSenders.newValue !== false;
     if (!rememberToggle.checked) { currentSenderMemory = null; renderSenderNote(); }
   }
   if (changes.itReportEmail) { document.getElementById("it-report-email").value = changes.itReportEmail.newValue || ""; updateEmailButton(); }
+  if (changes.advancedView) advancedToggle.checked = changes.advancedView.newValue === true;
   applyLabels();
   if (currentResult) renderResult(currentResult);
 });
@@ -60,7 +67,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 langEnglish.addEventListener("click", () => { i18n.setLang("en"); applyLabels(); if (currentResult) renderResult(currentResult); });
 langHindi.addEventListener("click", () => { i18n.setLang("hi"); applyLabels(); if (currentResult) renderResult(currentResult); });
 langMarathi.addEventListener("click", () => { i18n.setLang("mr"); applyLabels(); if (currentResult) renderResult(currentResult); });
-plainToggle.addEventListener("click", () => { i18n.setPlainMode(!i18n.getPlainMode()); applyLabels(); if (currentResult) renderResult(currentResult); });
+advancedToggle.addEventListener("change", () => { i18n.setAdvancedView(advancedToggle.checked); applyLabels(); if (currentResult) renderResult(currentResult); });
 
 guardToggle.addEventListener("change", async () => {
   await chrome.storage.local.set({ clickGuardEnabled: guardToggle.checked });
@@ -97,6 +104,53 @@ function showError(message) {
   resultPanel.classList.add("hidden");
   statusMessage.className = "status error";
   statusMessage.textContent = message;
+}
+
+function appendEvidence(parent, value) {
+  try {
+    const full = String(value ?? "");
+    const evidence = document.createElement("code"); evidence.className = "evidence-tag";
+    const canExpand = full.length > 240;
+    let expanded = !canExpand;
+    evidence.textContent = canExpand ? `${full.slice(0, 240)}…` : full;
+    parent.append(evidence);
+    if (!canExpand) return;
+    const toggle = document.createElement("button"); toggle.className = "evidence-toggle"; toggle.type = "button";
+    toggle.textContent = i18n.t("showFull"); toggle.setAttribute("aria-expanded", "false");
+    toggle.addEventListener("click", () => {
+      expanded = !expanded;
+      evidence.textContent = expanded ? full : `${full.slice(0, 240)}…`;
+      evidence.classList.toggle("expanded", expanded);
+      toggle.textContent = i18n.t(expanded ? "showLess" : "showFull");
+      toggle.setAttribute("aria-expanded", String(expanded));
+    });
+    parent.append(toggle);
+  } catch { textLine(parent, i18n.t("evidence"), String(value ?? "")); }
+}
+
+function appendFindingHeading(parent, entry) {
+  try {
+    const row = document.createElement("div"); row.className = "finding-heading";
+    const severityValue = String(entry.severity ?? "");
+    const chip = document.createElement("span"); chip.className = `severity-chip ${severityValue.toLowerCase()}`;
+    chip.append(globalThis.SuSoGauge.createLevelIcon(severityValue));
+    const severity = document.createElement("span"); severity.textContent = severityValue; chip.append(severity);
+    const type = String(entry.finding_type ?? "");
+    const localized = i18n.EXPLANATIONS?.[i18n.getLang()]?.[type]?.title;
+    const title = document.createElement("span"); title.className = "finding-type"; title.textContent = localized || type;
+    row.append(chip, title);
+    if (localized && localized !== type) {
+      const raw = document.createElement("code"); raw.className = "finding-type-raw"; raw.textContent = type; row.append(raw);
+    }
+    parent.append(row);
+  } catch {
+    textLine(parent, i18n.t("severityLabel"), String(entry.severity ?? ""));
+    textLine(parent, null, String(entry.finding_type ?? ""));
+  }
+}
+
+function appendDescription(parent, value) {
+  const description = document.createElement("p"); description.className = "backend-line"; description.textContent = String(value ?? ""); parent.append(description);
 }
 
 function sendMessage(type, data = {}) {
@@ -258,7 +312,7 @@ function addSection(title, entries, buildEntry) {
   } else {
     for (const entry of entries) section.append(buildEntry(entry));
   }
-  findingSections.append(section);
+  advancedSections.append(section);
 }
 
 function textLine(parent, label, value) {
@@ -268,14 +322,20 @@ function textLine(parent, label, value) {
   parent.append(line);
 }
 
-function renderResult(result) {
+function renderAdvancedDashboard(result) {
   currentResult = result;
   applyLabels();
-  const level = String(result.risk_level || "LOW");
-  const badge = document.getElementById("risk-level");
-  badge.textContent = level;
-  badge.className = `badge ${level.toLowerCase()}`;
-  document.getElementById("risk-score").textContent = String(result.risk_score);
+  const level = String(result.risk_level ?? "");
+  const gauge = document.getElementById("risk-gauge");
+  try {
+    if (!globalThis.SuSoGauge.renderRiskGauge(gauge, result, i18n)) throw new Error("Gauge unavailable");
+  } catch {
+    const fallback = document.createElement("div"); fallback.className = "risk-gauge-level";
+    const rawLevel = document.createElement("strong"); rawLevel.textContent = level;
+    const rawScore = document.createElement("span");
+    rawScore.textContent = typeof result.risk_score === "number" && Number.isFinite(result.risk_score) ? `${result.risk_score}/100` : i18n.t("scoreUnavailable");
+    fallback.append(rawLevel, rawScore); gauge.replaceChildren(fallback);
+  }
   document.getElementById("summary").textContent = result.summary || i18n.t("noSummary");
   document.getElementById("risk-plain-note")?.remove();
   if (i18n.getPlainMode()) {
@@ -289,13 +349,13 @@ function renderResult(result) {
   }
   const reasonsList = document.getElementById("reasons");
   reasonsList.replaceChildren();
-  const reasons = Array.isArray(result.reasons) ? result.reasons.slice(0, 3) : [];
+  const reasons = Array.isArray(result.reasons) ? result.reasons : [];
   if (!reasons.length) {
     const item = document.createElement("li"); item.textContent = i18n.t("noReasons"); reasonsList.append(item);
   } else {
     for (const reason of reasons) { const item = document.createElement("li"); item.textContent = reason; reasonsList.append(item); }
   }
-  findingSections.replaceChildren();
+  advancedSections.replaceChildren();
   const headers = result.headers || {};
   const auth = ["spf", "dkim", "dmarc"].map((key) => ({ key, ...(headers[key] || {}) }));
   addSection(i18n.t("authentication"), auth, (entry) => {
@@ -318,25 +378,46 @@ function renderResult(result) {
   const urls = Array.isArray(result.urls) ? result.urls : [];
   addSection(i18n.t("urls"), urls, (entry) => {
     const card = document.createElement("article"); card.className = "finding-card";
-    textLine(card, null, entry.description || "");
-    textLine(card, i18n.t("evidence"), entry.evidence || "");
-    textLine(card, "URL", entry.url || "");
-    textLine(card, i18n.t("severityLabel"), entry.severity || "");
-    textLine(card, i18n.t("redirectStatus"), entry.redirect_status || "");
+    appendEvidence(card, entry.evidence);
+    appendFindingHeading(card, entry);
+    appendDescription(card, entry.description);
+    textLine(card, "URL", entry.url ?? "");
+    textLine(card, i18n.t("redirectStatus"), entry.redirect_status ?? "");
     if (i18n.getPlainMode()) {
       const explanation = { ...i18n.explain(entry.finding_type) };
       explanation.todo = `${explanation.todo} ${i18n.glossary("severity", entry.severity)} ${i18n.glossary("redirectStatus", entry.redirect_status)}`;
       appendPlainNote(card, explanation);
     }
+    const anatomyToggle = document.createElement("button");
+    anatomyToggle.className = "anatomy-toggle";
+    anatomyToggle.type = "button";
+    anatomyToggle.textContent = i18n.t("linkAnatomy");
+    anatomyToggle.setAttribute("aria-expanded", "false");
+    const anatomyView = document.createElement("div");
+    anatomyView.className = "anatomy-view hidden";
+    anatomyToggle.addEventListener("click", () => {
+      const open = anatomyToggle.getAttribute("aria-expanded") !== "true";
+      anatomyToggle.setAttribute("aria-expanded", String(open));
+      anatomyToggle.textContent = i18n.t(open ? "linkAnatomyHide" : "linkAnatomy");
+      anatomyView.classList.toggle("hidden", !open);
+      if (open) globalThis.SuSoUrlAnatomyUi.renderUrlAnatomy(anatomyView, globalThis.SuSoUrlAnatomy.parseUrlAnatomy(entry.url), entry, i18n);
+      else anatomyView.replaceChildren();
+    });
+    card.append(anatomyToggle, anatomyView);
     return card;
   });
   const content = Array.isArray(result.content_findings) ? result.content_findings : [];
   addSection(i18n.t("content"), content, (entry) => {
     const card = document.createElement("article"); card.className = "finding-card";
-    textLine(card, null, entry.description || "");
-    textLine(card, i18n.t("evidence"), entry.evidence || "");
-    textLine(card, i18n.t("severityLabel"), entry.severity || "");
+    appendEvidence(card, entry.evidence);
+    appendFindingHeading(card, entry);
+    appendDescription(card, entry.description);
     if (i18n.getPlainMode()) appendPlainNote(card, i18n.explain(entry.finding_type));
+    return card;
+  });
+  addSection(i18n.t("limitations"), Array.isArray(result.limitations) ? result.limitations : [], (entry) => {
+    const card = document.createElement("article"); card.className = "finding-card";
+    textLine(card, null, entry);
     return card;
   });
   renderSenderNote();
@@ -347,29 +428,180 @@ function renderResult(result) {
   resultPanel.classList.remove("hidden");
 }
 
+let selectedProblemTab = "all";
+function headlineKey(level) {
+  return ({ LOW: "levelHeadlineLow", MEDIUM: "levelHeadlineMedium", HIGH: "levelHeadlineHigh", CRITICAL: "levelHeadlineCritical" })[level] || "";
+}
+function severityLabel(value) {
+  const key = ({ LOW: "levelLow", MEDIUM: "levelMedium", HIGH: "levelHigh" })[String(value || "").toUpperCase()];
+  return key ? i18n.t(key) : i18n.t("warningSign");
+}
+function appendDefaultProblem(entry, kind) {
+  const card = document.createElement("article"); card.className = "finding-card problem-card";
+  let explanation;
+  let title;
+  if (kind === "header") {
+    const routing = entry.problemKind === "routing";
+    explanation = i18n.explain(routing ? "ROUTING_REVIEW" : "AUTH_FAIL");
+    title = explanation.title;
+    const chip = document.createElement("span"); chip.className = "severity-chip unknown";
+    chip.append(globalThis.SuSoGauge.createLevelIcon("UNKNOWN"));
+    const text = document.createElement("span"); text.textContent = i18n.t("warningSign"); chip.append(text); card.append(chip);
+  } else {
+    explanation = i18n.explain(entry.finding_type);
+    title = explanation.title;
+    const chip = document.createElement("span"); chip.className = `severity-chip ${String(entry.severity || "").toLowerCase()}`;
+    chip.append(globalThis.SuSoGauge.createLevelIcon(entry.severity));
+    const text = document.createElement("span"); text.textContent = severityLabel(entry.severity); chip.append(text); card.append(chip);
+  }
+  const heading = document.createElement("h3"); heading.className = "problem-title"; heading.textContent = title; card.append(heading);
+  if (kind !== "header" && entry.evidence) {
+    const label = document.createElement("p"); label.className = "evidence-label"; label.textContent = i18n.t("fromEmail"); card.append(label);
+    const evidence = document.createElement("code"); evidence.className = "evidence-tag"; evidence.textContent = String(entry.evidence); card.append(evidence);
+    const showEmail = document.createElement("button"); showEmail.type = "button"; showEmail.className = "subtle-button"; showEmail.textContent = i18n.t("showInEmail");
+    showEmail.addEventListener("click", async () => {
+      try {
+        const tab = await getActiveTab();
+        chrome.tabs.sendMessage(tab.id, { type: "SUSO_SHOW_EVIDENCE", evidence: String(entry.evidence) }, (response) => {
+          const error = chrome.runtime.lastError;
+          if (error || !response?.ok) statusMessage.textContent = i18n.t("couldNotHighlight");
+        });
+      } catch { statusMessage.textContent = i18n.t("couldNotHighlight"); }
+    });
+    card.append(showEmail);
+  }
+  const what = document.createElement("p"); what.className = "problem-explanation";
+  const whatLabel = document.createElement("strong"); whatLabel.textContent = `${i18n.t("whatMeans")}: `;
+  what.append(whatLabel, document.createTextNode(String(explanation.what || "")));
+  const todo = document.createElement("p"); todo.className = "problem-advice";
+  const todoLabel = document.createElement("strong"); todoLabel.textContent = `${i18n.t("whatTodo")}: `;
+  todo.append(todoLabel, document.createTextNode(String(explanation.todo || "")));
+  card.append(what, todo);
+  if (kind === "url") {
+    const toggle = document.createElement("button"); toggle.className = "anatomy-toggle"; toggle.type = "button"; toggle.textContent = i18n.t("linkAnatomy");
+    toggle.setAttribute("aria-expanded", "false");
+    const view = document.createElement("div"); view.className = "anatomy-view hidden";
+    toggle.addEventListener("click", () => {
+      const open = toggle.getAttribute("aria-expanded") !== "true";
+      toggle.setAttribute("aria-expanded", String(open)); toggle.textContent = i18n.t(open ? "linkAnatomyHide" : "linkAnatomy");
+      view.classList.toggle("hidden", !open);
+      if (open) globalThis.SuSoUrlAnatomyUi.renderUrlAnatomy(view, globalThis.SuSoUrlAnatomy.parseUrlAnatomy(entry.url), entry, i18n);
+      else view.replaceChildren();
+    });
+    card.append(toggle, view);
+  }
+  return card;
+}
+
+function renderProblemTab(classification) {
+  const tabs = document.getElementById("problem-tabs"); tabs.replaceChildren();
+  const groups = {
+    all: { label: "tabAll", entries: [...classification.headerProblems.map((entry) => ({ entry, kind: "header" })), ...classification.urlProblems.map((entry) => ({ entry, kind: "url" })), ...classification.contentProblems.map((entry) => ({ entry, kind: "content" }))] },
+    headers: { label: "tabHeaders", entries: classification.headerProblems.map((entry) => ({ entry, kind: "header" })) },
+    urls: { label: "tabUrls", entries: classification.urlProblems.map((entry) => ({ entry, kind: "url" })) },
+    content: { label: "tabContent", entries: classification.contentProblems.map((entry) => ({ entry, kind: "content" })) }
+  };
+  for (const [key, group] of Object.entries(groups)) {
+    const button = document.createElement("button"); button.type = "button"; button.className = "problem-tab";
+    button.setAttribute("role", "tab"); button.setAttribute("aria-selected", String(selectedProblemTab === key));
+    button.textContent = `${i18n.t(group.label)} (${group.entries.length})`;
+    button.addEventListener("click", () => { selectedProblemTab = key; renderProblemTab(classification); });
+    tabs.append(button);
+  }
+  const list = findingSections; list.replaceChildren();
+  const entries = groups[selectedProblemTab]?.entries || groups.all.entries;
+  if (!entries.length) {
+    const empty = document.createElement("p"); empty.className = "empty-problems"; empty.textContent = i18n.t("emptyProblems"); list.append(empty); return;
+  }
+  for (const { entry, kind } of entries) list.append(appendDefaultProblem(entry, kind));
+}
+
+function renderResult(result) {
+  currentResult = result;
+  applyLabels();
+  const level = String(result?.risk_level ?? "");
+  try { if (!globalThis.SuSoGauge.renderRiskGauge(document.getElementById("risk-gauge"), result, i18n)) throw new Error("Gauge unavailable"); }
+  catch { document.getElementById("risk-gauge").replaceChildren(); }
+  const key = headlineKey(level);
+  const headline = document.getElementById("level-headline"); headline.textContent = key ? i18n.t(key) : "";
+  headline.classList.toggle("hidden", !key);
+  const model = globalThis.SuSoViewModel.buildDefaultViewModel(result);
+  const classification = globalThis.SuSoProblems.classifyResult(result);
+  const noResult = document.getElementById("no-result-line");
+  noResult.textContent = classification.noResultCount ? i18n.t("noResultLine", { n: classification.noResultCount }) : "";
+  noResult.classList.toggle("hidden", classification.noResultCount === 0);
+  document.getElementById("risk-plain-note")?.remove();
+  const advanced = i18n.getAdvancedView();
+  document.getElementById("problem-tabs").classList.toggle("hidden", advanced);
+  findingSections.classList.toggle("hidden", advanced);
+  document.getElementById("advanced-dashboard").classList.toggle("hidden", !advanced);
+  if (advanced) renderAdvancedDashboard(result);
+  else {
+    renderProblemTab(model.problems);
+    renderSenderNote();
+    reportPanel.classList.add("hidden");
+    document.getElementById("report-open").classList.remove("hidden");
+    updateReportPreview();
+    resultPanel.classList.remove("hidden");
+  }
+}
+
+async function downloadOfficialPdf() {
+  if (!currentResult?.analysis_id) return;
+  const status = document.getElementById("report-status");
+  try {
+    const { apiBaseUrl = DEFAULT_API_BASE_URL } = await chrome.storage.local.get({ apiBaseUrl: DEFAULT_API_BASE_URL });
+    const base = apiBaseUrl.trim().replace(/\/+$/, "");
+    const response = await fetch(`${base}/api/report/${encodeURIComponent(currentResult.analysis_id)}`, { headers: { Accept: "application/pdf" } });
+    if (!response.ok) throw new Error(`${i18n.t("backendRequestFailed")} (HTTP ${response.status}).`);
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a"); link.href = url; link.download = `SuSo_Shield_Report_${String(currentResult.analysis_id).replace(/[^A-Za-z0-9_-]/g, "_")}.pdf`;
+    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = i18n.t("pdfDownloaded");
+  } catch (error) { status.textContent = error?.message || i18n.t("pdfFailed"); }
+}
+document.getElementById("download-pdf").addEventListener("click", downloadOfficialPdf);
+document.getElementById("report-download-pdf").addEventListener("click", downloadOfficialPdf);
+document.getElementById("run-another").addEventListener("click", async () => {
+  currentResult = null; currentSenderMemory = null; selectedProblemTab = "all";
+  resultPanel.classList.add("hidden"); senderNote.classList.add("hidden"); reportPanel.classList.add("hidden");
+  document.getElementById("report-open").classList.add("hidden");
+  document.getElementById("report-preview").value = ""; document.getElementById("report-status").textContent = ""; statusMessage.textContent = "";
+  try { const tab = await getActiveTab(); chrome.tabs.sendMessage(tab.id, { type: "APPLY_GUARD", urls: [] }); } catch { }
+});
+
 scanButton.addEventListener("click", async () => {
+  let activeTab = null;
+  let loadingState = null;
   scanButton.disabled = true;
   currentResult = null;
   resultPanel.classList.add("hidden");
   statusMessage.className = "status";
   statusMessage.textContent = i18n.t("reading");
   try {
-    const tab = await getActiveTab();
+    const tab = await getActiveTab(); activeTab = tab;
     const email = await extractFromTab(tab.id);
     currentSenderMemory = null;
     senderNote.classList.add("hidden");
     reportPanel.classList.add("hidden");
     document.getElementById("report-open").classList.add("hidden");
-    statusMessage.textContent = i18n.t("analyzing");
+    statusMessage.className = "status";
+    loadingState = globalThis.SuSoLoading.start(statusMessage, i18n);
+    try { chrome.tabs.sendMessage(tab.id, { type: "SUSO_SCAN_LOADING" }, () => void chrome.runtime.lastError); } catch { }
     const response = await sendMessage("SUSO_ANALYZE_EMAIL", { email });
     if (!response?.ok) throw new Error(response?.error || i18n.t("analysisFailed"));
+    loadingState.stop(); loadingState = null;
     statusMessage.textContent = i18n.t("complete");
     currentSenderMemory = await globalThis.SuSoSenderMemory.recordResult(response.result, email);
     renderResult(response.result);
+    try { chrome.tabs.sendMessage(tab.id, { type: "SUSO_SCAN_RESULT", result: response.result }, () => void chrome.runtime.lastError); } catch { }
     const urls = Array.isArray(response.result.urls) ? response.result.urls : [];
     guardCount.textContent = urls.length ? `${urls.length} ${i18n.t("flaggedLinks")}` : "";
     chrome.tabs.sendMessage(tab.id, { type: "APPLY_GUARD", urls });
   } catch (error) {
+    loadingState?.stop?.();
+    if (activeTab?.id) { try { chrome.tabs.sendMessage(activeTab.id, { type: "SUSO_SCAN_FAILED" }, () => void chrome.runtime.lastError); } catch { } }
     showError(error?.message || i18n.t("couldNotScan"));
   } finally {
     scanButton.disabled = false;
