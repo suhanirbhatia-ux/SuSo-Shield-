@@ -1,7 +1,7 @@
 const STRINGS = {
   en: {
     emailScan: "Email warning check", backendUrl: "Backend URL", save: "Save",
-    scanEmail: "Scan this email", clickGuard: "Click Guard",
+    scanEmail: "Scan this email", scanAgain: "Scan again", scannedAutomatically: "Scanned automatically · {time}", autoScanLabel: "Scan emails automatically when I open them", autoScanHelper: "Opened emails are sent to your configured server: {host}.", autoNoticeLocal: "Automatic scanning is on. Emails you open are analysed on your own computer.", autoNoticeRemote: "Automatic scanning is on. Emails you open are sent to {host}.", clickGuard: "Click Guard",
     guardDescription: "Warns before you open links flagged by the analysis.",
     enableGuard: "Enable Click Guard", statusLow: "LOW", statusMedium: "MEDIUM",
     statusHigh: "HIGH", statusCritical: "CRITICAL", topReasons: "Top reasons",
@@ -70,7 +70,7 @@ const STRINGS = {
   },
   hi: {
     emailScan: "ईमेल फ़िशिंग स्कैन", backendUrl: "बैकएंड URL", save: "सेव करें",
-    scanEmail: "इस ईमेल को स्कैन करें", clickGuard: "क्लिक गार्ड",
+    scanEmail: "इस ईमेल को स्कैन करें", scanAgain: "फिर से स्कैन करें", scannedAutomatically: "अपने आप स्कैन हुआ · {time}", autoScanLabel: "ईमेल खोलते ही अपने आप स्कैन करें", autoScanHelper: "खोले गए ईमेल आपके सर्वर पर भेजे जाते हैं: {host}।", autoNoticeLocal: "अपने आप स्कैन चालू है। खुले ईमेल का विश्लेषण आपके कंप्यूटर पर होता है।", autoNoticeRemote: "अपने आप स्कैन चालू है। खुले ईमेल {host} पर भेजे जाते हैं।", clickGuard: "क्लिक गार्ड",
     guardDescription: "विश्लेषण में चिह्नित link खोलने से पहले चेतावनी देता है।",
     enableGuard: "क्लिक गार्ड चालू करें", statusLow: "LOW", statusMedium: "MEDIUM",
     statusHigh: "HIGH", statusCritical: "CRITICAL", topReasons: "मुख्य कारण",
@@ -78,7 +78,7 @@ const STRINGS = {
     severityLabel: "चेतावनी स्तर", advancedDetails: "ज़्यादा जानकारी", advancedOff: "ज़्यादा जानकारी: बंद", advancedOn: "ज़्यादा जानकारी: चालू",
     flaggedLinks: "इस ईमेल में चिह्नित link", noSummary: "कोई सारांश नहीं मिला।",
     noReasons: "जोखिम के खास कारण नहीं बताए गए।", noFindings: "कोई finding नहीं मिली।",
-    urls: "URL findings", content: "ईमेल के शब्दों की findings", authentication: "Authentication", limitations: "Limitations",
+    urls: "URL findings", content: "ईमेल के शब्दों की findings", authentication: "Authentication", limitations: "सीमाएँ",
     routing: "ईमेल का रास्ता", original: "बैकएंड की जानकारी", evidence: "सबूत",
     redirectStatus: "Redirect status", simpleWords: "आसान भाषा में", what: "इसका मतलब",
     todo: "आप क्या कर सकते हैं", languageEnglish: "English", languageHindi: "हिन्दी",
@@ -139,7 +139,7 @@ const STRINGS = {
   },
   mr: {
     emailScan: "ईमेल फिशिंग स्कॅन", backendUrl: "बॅकएंड URL", save: "जतन करा",
-    scanEmail: "हा ईमेल स्कॅन करा", clickGuard: "क्लिक गार्ड",
+    scanEmail: "हा ईमेल स्कॅन करा", scanAgain: "पुन्हा स्कॅन करा", scannedAutomatically: "आपोआप तपासले · {time}", autoScanLabel: "ईमेल उघडल्यावर आपोआप तपासा", autoScanHelper: "उघडलेले ईमेल तुमच्या सर्व्हरकडे पाठवले जातात: {host}.", autoNoticeLocal: "आपोआप तपासणी सुरू आहे. उघडलेल्या ईमेलचे विश्लेषण तुमच्या संगणकावर होते.", autoNoticeRemote: "आपोआप तपासणी सुरू आहे. उघडलेले ईमेल {host} कडे पाठवले जातात.", clickGuard: "क्लिक गार्ड",
     guardDescription: "विश्लेषणात नोंदवलेला दुवा उघडण्यापूर्वी सूचना देते.",
     enableGuard: "क्लिक गार्ड सुरू करा", statusLow: "LOW", statusMedium: "MEDIUM",
     statusHigh: "HIGH", statusCritical: "CRITICAL", topReasons: "मुख्य कारणे",

@@ -4,6 +4,9 @@ const apiInput = document.getElementById("api-base-url");
 const saveButton = document.getElementById("save-url");
 const saveStatus = document.getElementById("save-status");
 const scanButton = document.getElementById("scan-email");
+const autoScanToggle = document.getElementById("auto-scan-toggle");
+const autoScanHelper = document.getElementById("auto-scan-helper");
+const autoScanResultNote = document.getElementById("auto-scan-result-note");
 const statusMessage = document.getElementById("status");
 const resultPanel = document.getElementById("result");
 const guardToggle = document.getElementById("click-guard");
@@ -21,6 +24,8 @@ const senderNoteLines = document.getElementById("sender-note-lines");
 const reportPanel = document.getElementById("report-panel");
 let currentResult = null;
 let currentSenderMemory = null;
+let autoResultShown = false;
+let currentApiBaseUrl = DEFAULT_API_BASE_URL;
 
 globalThis.SuSoTheme.initializePopup().then((mode) => { themeSelect.value = mode; });
 themeSelect.addEventListener("change", () => globalThis.SuSoTheme.setMode(themeSelect.value));
@@ -38,12 +43,18 @@ function applyLabels() {
   langMarathi.setAttribute("aria-pressed", String(i18n.getLang() === "mr"));
   advancedToggle.checked = i18n.getAdvancedView();
   advancedToggle.nextElementSibling.textContent = i18n.t(i18n.getAdvancedView() ? "advancedOn" : "advancedOff");
+  if (autoResultShown) scanButton.textContent = i18n.t("scanAgain");
   if (document.getElementById("official-channel-list")) renderOfficialChannels();
 }
 
-chrome.storage.local.get({ clickGuardEnabled: true, apiBaseUrl: DEFAULT_API_BASE_URL, rememberSenders: globalThis.SuSoSenderMemory.DEFAULT_REMEMBER_SENDERS, itReportEmail: "" }, ({ clickGuardEnabled, apiBaseUrl, rememberSenders, itReportEmail }) => {
+function localHost(url) { try { return ["localhost", "127.0.0.1", "::1"].includes(new URL(url).hostname); } catch { return false; } }
+function updateAutoHelper() { let host = "unknown"; try { host = new URL(currentApiBaseUrl).host; } catch { } autoScanHelper.textContent = i18n.t("autoScanHelper", { host }); }
+chrome.storage.local.get({ clickGuardEnabled: true, apiBaseUrl: DEFAULT_API_BASE_URL, autoScan: undefined, rememberSenders: globalThis.SuSoSenderMemory.DEFAULT_REMEMBER_SENDERS, itReportEmail: "" }, ({ clickGuardEnabled, apiBaseUrl, autoScan, rememberSenders, itReportEmail }) => {
   guardToggle.checked = clickGuardEnabled !== false;
   apiInput.value = apiBaseUrl;
+  currentApiBaseUrl = apiBaseUrl || DEFAULT_API_BASE_URL;
+  autoScanToggle.checked = autoScan === undefined ? localHost(currentApiBaseUrl) : autoScan === true;
+  updateAutoHelper();
   rememberToggle.checked = rememberSenders !== false;
   document.getElementById("it-report-email").value = itReportEmail;
   updateEmailButton();
@@ -52,6 +63,8 @@ chrome.storage.local.get({ clickGuardEnabled: true, apiBaseUrl: DEFAULT_API_BASE
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.apiBaseUrl) apiInput.value = changes.apiBaseUrl.newValue || DEFAULT_API_BASE_URL;
+  if (changes.apiBaseUrl) { currentApiBaseUrl = changes.apiBaseUrl.newValue || DEFAULT_API_BASE_URL; updateAutoHelper(); if (changes.apiBaseUrl.newValue && !localHost(currentApiBaseUrl)) chrome.storage.local.get({ autoScan: undefined }, ({ autoScan }) => { if (autoScan === undefined) autoScanToggle.checked = false; }); }
+  if (changes.autoScan) autoScanToggle.checked = changes.autoScan.newValue === undefined ? localHost(currentApiBaseUrl) : changes.autoScan.newValue === true;
   if (changes.clickGuardEnabled) guardToggle.checked = changes.clickGuardEnabled.newValue !== false;
   if (changes.themeMode) themeSelect.value = changes.themeMode.newValue || "auto";
   if (changes.rememberSenders) {
@@ -63,6 +76,27 @@ chrome.storage.onChanged.addListener((changes, area) => {
   applyLabels();
   if (currentResult) renderResult(currentResult);
 });
+
+autoScanToggle.addEventListener("change", () => chrome.storage.local.set({ autoScan: autoScanToggle.checked }));
+async function restoreAutoResult() {
+  try {
+    const tab = await getActiveTab();
+    const status = await sendMessage("AUTOSCAN_STATUS", { tabId: tab.id });
+    if (status?.state === "scanning") { statusMessage.textContent = i18n.t("analysing"); return; }
+    if (status?.state === "offline") { statusMessage.textContent = i18n.t("backendUnavailable"); return; }
+    if (status?.state === "done" && status.result) {
+      autoResultShown = true; renderResult(status.result); autoScanResultNote.classList.remove("hidden");
+      autoScanResultNote.textContent = i18n.t("scannedAutomatically", { time: new Date(status.t).toLocaleTimeString() });
+      scanButton.textContent = i18n.t("scanAgain");
+      chrome.storage.local.get({ autoScanNoticeSeen: false }, async ({ autoScanNoticeSeen }) => {
+        if (autoScanNoticeSeen) return;
+        const host = (() => { try { return new URL(currentApiBaseUrl).host; } catch { return ""; } })();
+        statusMessage.textContent = i18n.t(localHost(currentApiBaseUrl) ? "autoNoticeLocal" : "autoNoticeRemote", { host });
+        await chrome.storage.local.set({ autoScanNoticeSeen: true });
+      });
+    }
+  } catch { }
+}
 
 langEnglish.addEventListener("click", () => { i18n.setLang("en"); applyLabels(); if (currentResult) renderResult(currentResult); });
 langHindi.addEventListener("click", () => { i18n.setLang("hi"); applyLabels(); if (currentResult) renderResult(currentResult); });
@@ -183,6 +217,18 @@ function extractFromTab(tabId) {
       else resolve(response.email);
     });
   });
+}
+
+async function manualCacheKey(tab, email) {
+  const provider = (() => { try { return new URL(tab.url).hostname === "mail.google.com" ? "gmail" : "outlook"; } catch { return "unknown"; } })();
+  try {
+    const u = new URL(tab.url);
+    const id = provider === "gmail" ? u.hash.match(/\/([A-Za-z0-9_-]{8,})\/?$/)?.[1] : u.pathname.match(/\/id\/([^/]+)/i)?.[1];
+    if (id) return `${provider}|${id}`;
+  } catch { }
+  const value = `${email.sender || ""}|${email.date || ""}|${email.subject || ""}|${String(email.body || "").slice(0, 500)}`;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return `${provider}|${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
 function appendPlainNote(parent, explanation) {
@@ -575,6 +621,7 @@ scanButton.addEventListener("click", async () => {
   let activeTab = null;
   let loadingState = null;
   scanButton.disabled = true;
+  autoResultShown = false; autoScanResultNote.classList.add("hidden"); scanButton.textContent = i18n.t("scanEmail");
   currentResult = null;
   resultPanel.classList.add("hidden");
   statusMessage.className = "status";
@@ -582,6 +629,7 @@ scanButton.addEventListener("click", async () => {
   try {
     const tab = await getActiveTab(); activeTab = tab;
     const email = await extractFromTab(tab.id);
+    const messageKey = await manualCacheKey(tab, email);
     currentSenderMemory = null;
     senderNote.classList.add("hidden");
     reportPanel.classList.add("hidden");
@@ -589,11 +637,12 @@ scanButton.addEventListener("click", async () => {
     statusMessage.className = "status";
     loadingState = globalThis.SuSoLoading.start(statusMessage, i18n);
     try { chrome.tabs.sendMessage(tab.id, { type: "SUSO_SCAN_LOADING" }, () => void chrome.runtime.lastError); } catch { }
-    const response = await sendMessage("SUSO_ANALYZE_EMAIL", { email });
+    const response = await sendMessage("SUSO_ANALYZE_EMAIL", { email, messageKey });
     if (!response?.ok) throw new Error(response?.error || i18n.t("analysisFailed"));
     loadingState.stop(); loadingState = null;
     statusMessage.textContent = i18n.t("complete");
     currentSenderMemory = await globalThis.SuSoSenderMemory.recordResult(response.result, email);
+    try { await sendMessage("AUTOSCAN_MANUAL_RESULT", { tabId: tab.id, messageKey, result: response.result }); } catch { }
     renderResult(response.result);
     try { chrome.tabs.sendMessage(tab.id, { type: "SUSO_SCAN_RESULT", result: response.result }, () => void chrome.runtime.lastError); } catch { }
     const urls = Array.isArray(response.result.urls) ? response.result.urls : [];
@@ -608,4 +657,4 @@ scanButton.addEventListener("click", async () => {
   }
 });
 
-i18n.ready.then(applyLabels);
+i18n.ready.then(() => { applyLabels(); if (currentResult) renderResult(currentResult); restoreAutoResult(); });

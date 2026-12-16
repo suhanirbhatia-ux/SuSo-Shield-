@@ -13,4 +13,6 @@ let time = 0; const cache = makeCache(2, 10, () => time);
 cache.set("a", 1); cache.set("b", 2); assert.equal(cache.get("a"), 1); cache.set("c", 3); assert.equal(cache.has("b"), false); assert.equal(cache.size, 2); time = 11; assert.equal(cache.get("a"), undefined);
 let now = 0; const ctl = createScanController({ debounceMs: 5, stableMs: 3, minGapMs: 10, now: () => now });
 assert.equal(ctl.onCandidate("k", "f"), "wait"); assert.equal(ctl.ready(), false); now = 5; assert.equal(ctl.ready(), true); assert.ok(ctl.markStarted("k")); assert.equal(ctl.onCandidate("k", "f"), "ignore"); ctl.markDone("k", true); assert.equal(ctl.onCandidate("k", "f"), "ignore");
+const retry = createScanController({ debounceMs: 1, stableMs: 1, minGapMs: 0, now: () => now });
+retry.onCandidate("r", "same"); now += 1; retry.markStarted("r"); retry.markFailed("r"); assert.equal(retry.retryDelay("r"), 2000); assert.equal(retry.shouldRetry("r"), true); now += 2000; assert.equal(retry.onCandidate("r", "same"), "scan"); retry.markStarted("r"); retry.markFailed("r"); assert.equal(retry.retryDelay("r"), 6000); assert.equal(retry.shouldRetry("r"), true); now += 6000; retry.markStarted("r"); retry.markFailed("r"); assert.equal(retry.shouldRetry("r"), false); assert.equal(retry.onCandidate("r", "same"), "ignore");
 console.log("autoscan core tests passed");

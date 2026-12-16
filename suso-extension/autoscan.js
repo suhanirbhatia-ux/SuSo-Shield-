@@ -10,7 +10,7 @@
   const fingerprint = (body) => { const s = `${body.length}|${body.slice(0, 200)}|${body.slice(-200)}`; let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return `${body.length}:${h >>> 0}`; };
   function stop() { try { observer?.disconnect(); clearInterval(poll); clearTimeout(debounce); observer = null; poll = null; debounce = null; controller.invalidate(); } catch { } }
   function start() {
-    if (!enabled || stopped || document.visibilityState !== "visible" || !runtimeAlive()) return;
+    if (!enabled || stopped || observer || poll || document.visibilityState !== "visible" || !runtimeAlive()) return;
     try {
       detect();
       const main = document.querySelector('[role="main"]') || document.body;
@@ -30,8 +30,9 @@
       const hash = await digest(`${email.sender || ""}|${email.date || ""}|${email.subject || ""}|${email.body.slice(0, 500)}`);
       const key = globalThis.SuSoAutoScanCore.deriveMessageKey({ provider, url: location.href, bodyHash: hash });
       if (key !== currentKey) { controller.invalidate(); currentKey = key; }
-      controller.onCandidate(key, fingerprint(email.body));
-      clearTimeout(debounce); debounce = setTimeout(() => runCandidate(key, email), 900);
+      const decision = controller.onCandidate(key, fingerprint(email.body));
+      await send({ type: "AUTOSCAN_CANDIDATE", messageKey: key, token: controller.token });
+      if (decision !== "ignore") { clearTimeout(debounce); debounce = setTimeout(() => runCandidate(key, email), 900); }
     } catch (e) { if (String(e).includes("Extension context invalidated")) { stopped = true; stop(); } }
   }
   async function runCandidate(key, email) {
@@ -41,9 +42,12 @@
       if (Date.now() - c.at < 600) { debounce = setTimeout(() => runCandidate(key, email), 250); return; }
       const hit = await send({ type: "AUTOSCAN_LOOKUP", messageKey: key });
       if (hit?.result) { await send({ type: "AUTOSCAN_PUBLISH", messageKey: key, result: hit.result }); controller.markDone(key, true); return; }
-      if (!controller.markStarted(key)) return;
-      const response = await send({ type: "AUTOSCAN_RUN", messageKey: key, email, token: controller.token });
+      if (!controller.ready() || !controller.markStarted(key)) { const wait = controller.retryDelay(key); debounce = setTimeout(() => runCandidate(key, email), Number.isFinite(wait) ? Math.max(wait, 1500) : 1500); return; }
+      const token = controller.token;
+      const response = await send({ type: "AUTOSCAN_RUN", messageKey: key, email, token });
+      if (key !== currentKey || !controller.isLatest(token)) return;
       controller.markDone(key, !!response?.ok);
+      if (!response?.ok && controller.shouldRetry(key)) { const delay = controller.retryDelay(key); debounce = setTimeout(() => runCandidate(key, email), Math.max(delay, 1500)); }
     } catch { controller.markFailed(key); }
   }
   function clearMessage() { if (currentKey) { currentKey = ""; controller.invalidate(); clearTimeout(debounce); void send({ type: "AUTOSCAN_CLEARED" }); } }

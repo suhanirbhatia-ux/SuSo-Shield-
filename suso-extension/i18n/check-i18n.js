@@ -6,14 +6,17 @@ const inventory = fs.readFileSync(path.join(__dirname, "FINDING_TYPES.md"), "utf
 const failures = [];
 const perLanguage = {};
 const requiredKeys = [
+  "emailScan", "scanEmail", "clickGuard", "guardDescription", "enableGuard", "flaggedLinks", "severityLabel", "language", "preferences", "clickGuardSettings",
+  "reading", "analyzing", "analysing", "stillWorking", "complete", "scanResult", "couldNotFindTab", "openWebmail", "openEmail", "couldNotRead", "analysisFailed", "couldNotScan",
+  "warningTitle", "dialogLabel", "linkTextShows", "linkGoesTo", "goBack", "continueAnyway", "copyLink", "rememberSenders", "forgetSender", "clearSenderHistory", "confirmClear", "confirmClearYes", "cancel", "reportThis",
   "advancedDetails", "advancedOff", "advancedOn", "levelHeadlineLow", "levelHeadlineMedium", "levelHeadlineHigh", "levelHeadlineCritical",
   "noResultLine", "automatedCaveat", "fromEmail", "whatMeans", "whatTodo", "emptyProblems", "headerAuthFail", "headerRoutingReview", "reportIntro",
   "tabAll", "tabHeaders", "tabUrls", "tabContent", "problemGroups", "downloadPdf", "runAnother", "warningSign", "showInEmail", "couldNotHighlight", "pdfDownloaded", "pdfFailed", "bannerWarnings", "bannerNone", "linkTextShows", "linkGoesTo", "warningTitle", "dialogLabel",
   "rememberSendersNote", "senderHistory", "memoryFirst", "memoryEarlier", "memoryBreakdown", "memoryPriorHigh", "memoryLimit", "linkAnatomy", "linkAnatomyHide",
   "anatomyScheme", "anatomyUserinfo", "anatomyHost", "anatomyPort", "anatomyPath", "anatomyQuery", "anatomyFragment", "anatomySchemeTip", "anatomyUserinfoTip",
   "anatomyHostTip", "anatomyPortTip", "anatomyPathTip", "anatomyQueryTip", "anatomyFragmentTip", "anatomyNoScheme", "anatomyNoDomain", "anatomyReportedDomain",
-  "anatomyReportedBy", "anatomyEvidence", "anatomyDisplayOnly", "anatomyDecodedPath", "anatomyNotWebLink", "anatomyRaw", "anatomyUserinfoNote", "anatomyIpNote",
-  "anatomyPunycodeNote", "anatomyHiddenNote", "anatomyUnusualNote"
+  "anatomyReportedBy", "anatomyEvidence", "anatomyDisplayOnly", "anatomyDecodedPath", "anatomyShowFull", "anatomyShowLess", "anatomyNotWebLink", "anatomyRaw", "anatomyUserinfoNote", "anatomyIpNote",
+  "anatomyPunycodeNote", "anatomyHiddenNote", "anatomyUnusualNote", "scanAgain", "scannedAutomatically", "autoScanLabel", "autoScanHelper", "autoNoticeLocal", "autoNoticeRemote"
 ];
 const banned = ["SPF", "DKIM", "DMARC", "header", "domain", "URL", "IP address", "punycode", "homoglyph", "authentication", "spoof", "obfuscate", "redirect", "heuristic", "payload", "credentials", "MIME", "phishing", "malicious", "attachment metadata"];
 const bannedPattern = new RegExp(`\\b(?:${banned.map((term) => term.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")).join("|")})\\b`, "i");

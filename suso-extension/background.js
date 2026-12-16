@@ -4,6 +4,7 @@ const AUTO_CACHE_KEY = "suso.autoscan.cache";
 const AUTO_STATUS_KEY = "suso.autoscan.status";
 const AUTO_FLIGHT_KEY = "suso.autoscan.flight";
 const autoFlights = new Map();
+let sessionMutation = Promise.resolve();
 
 async function runAnalysis(email) {
   const i18n = globalThis.SuSoI18n; await i18n.ready;
@@ -21,26 +22,56 @@ async function readSession(key, fallback = {}) { try { return (await chrome.stor
 async function writeAutoStatus(tabId, value) { const all = await readSession(AUTO_STATUS_KEY); all[tabId] = value; try { await chrome.storage.session.set({ [AUTO_STATUS_KEY]: all }); } catch { } }
 async function cached(key) { const all = await readSession(AUTO_CACHE_KEY); const v = all[key]; if (!v || Date.now() - v.t > 1800000) { delete all[key]; try { await chrome.storage.session.set({ [AUTO_CACHE_KEY]: all }); } catch { } return null; } v.t = Date.now(); all[key] = v; try { await chrome.storage.session.set({ [AUTO_CACHE_KEY]: all }); } catch { } return v.result; }
 async function storeCache(key, result) { const all = await readSession(AUTO_CACHE_KEY); all[key] = { result, t: Date.now() }; for (const k of Object.keys(all).sort((a,b) => all[a].t-all[b].t).slice(0, Math.max(0, Object.keys(all).length-50))) delete all[k]; try { await chrome.storage.session.set({ [AUTO_CACHE_KEY]: all }); } catch { } }
+async function updateSession(key, fn, fallback = {}) {
+  let release; const previous = sessionMutation; sessionMutation = new Promise((resolve) => { release = resolve; }); await previous;
+  try { const value = await readSession(key, fallback); return await fn(value); } finally { release(); }
+}
+async function acquireAutoSlot(tabId) {
+  while (true) {
+    const wait = await updateSession("suso.autoscan.limits", (state) => {
+      state.active ||= {}; state.last ||= {};
+      const now = Date.now();
+      for (const [id, t] of Object.entries(state.active)) if (now - t > 120000) delete state.active[id];
+      const gap = Math.max(0, 1500 - (now - (state.last[tabId] || 0)));
+      if (!state.active[tabId] && Object.keys(state.active).length < 3 && gap === 0) { state.active[tabId] = now; state.last[tabId] = now; chrome.storage.session.set({ "suso.autoscan.limits": state }); return 0; }
+      return Math.max(gap, Object.keys(state.active).length >= 3 ? 300 : 0, state.active[tabId] ? 300 : 0);
+    }, { active: {}, last: {} });
+    if (!wait) return async () => updateSession("suso.autoscan.limits", (state) => { delete state.active?.[tabId]; chrome.storage.session.set({ "suso.autoscan.limits": state }); return true; }, { active: {}, last: {} });
+    await new Promise((resolve) => setTimeout(resolve, Math.min(wait, 1000)));
+  }
+}
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "AUTOSCAN_LOOKUP" || message?.type === "AUTOSCAN_STATUS") {
-    if (sender.id !== chrome.runtime.id || !sender.tab?.id) return false;
-    (async () => sendResponse(message.type === "AUTOSCAN_LOOKUP" ? { result: await cached(message.messageKey) } : (await readSession(AUTO_STATUS_KEY))[sender.tab.id] || null))(); return true;
+    const statusTabId = sender.tab?.id || (sender.id === chrome.runtime.id ? message.tabId : null);
+    if (sender.id !== chrome.runtime.id || !statusTabId) return false;
+    (async () => sendResponse(message.type === "AUTOSCAN_LOOKUP" ? { result: await cached(message.messageKey) } : (await readSession(AUTO_STATUS_KEY))[statusTabId] || null))(); return true;
   }
-  if (message?.type === "AUTOSCAN_CLEARED") return false;
+  if (message?.type === "AUTOSCAN_CLEARED") {
+    if (sender.id !== chrome.runtime.id || !sender.tab?.id) return false;
+    (async () => { const all = await readSession(AUTO_STATUS_KEY); delete all[sender.tab.id]; try { await chrome.storage.session.set({ [AUTO_STATUS_KEY]: all }); await chrome.action.setBadgeText({ tabId: sender.tab.id, text: "" }); } catch { } })(); return false;
+  }
+  if (message?.type === "AUTOSCAN_MANUAL_RESULT") {
+    if (sender.id !== chrome.runtime.id || !Number.isInteger(message.tabId) || !message.result) return false;
+    (async () => { await storeCache(message.messageKey, message.result); await writeAutoStatus(message.tabId, { state: "done", messageKey: message.messageKey, level: message.result.risk_level, score: message.result.risk_score, result: message.result, t: Date.now(), manual: true }); })(); return false;
+  }
+  if (message?.type === "AUTOSCAN_CANDIDATE") {
+    if (sender.id !== chrome.runtime.id || !sender.tab?.id) return false;
+    (async () => { await writeAutoStatus(sender.tab.id, { state: "waiting", messageKey: message.messageKey, token: message.token, t: Date.now() }); sendResponse({ ok: true }); })(); return true;
+  }
   if (message?.type === "AUTOSCAN_PUBLISH") {
     if (sender.id !== chrome.runtime.id || !sender.tab?.id) return false;
-    (async () => { const result = await cached(message.messageKey); if (result) await publishAuto(sender.tab.id, result); sendResponse({ ok: !!result, result }); })(); return true;
+    (async () => { const result = await cached(message.messageKey); const latest = (await readSession(AUTO_STATUS_KEY))[sender.tab.id]; if (result && latest?.messageKey === message.messageKey) await publishAuto(sender.tab.id, result); sendResponse({ ok: !!result, result }); })(); return true;
   }
   if (message?.type === "AUTOSCAN_RUN") {
     if (sender.id !== chrome.runtime.id || !sender.tab?.id) return false;
     const tabId = sender.tab.id, key = message.messageKey;
     (async () => {
-      const hit = await cached(key); if (hit) { await publishAuto(tabId, hit); sendResponse({ ok: true, result: hit }); return; }
-      await writeAutoStatus(tabId, { state: "scanning", messageKey: key, t: Date.now() });
+      const hit = await cached(key); if (hit) { const latest = (await readSession(AUTO_STATUS_KEY))[tabId]; if (latest?.messageKey === key && latest?.token === message.token) await publishAuto(tabId, hit); sendResponse({ ok: true, result: hit }); return; }
+      await writeAutoStatus(tabId, { state: "scanning", messageKey: key, token: message.token, t: Date.now() });
       let p = autoFlights.get(key);
-      if (!p) { p = runAnalysis(message.email).then(async (result) => { await storeCache(key, result); return result; }); autoFlights.set(key, p); }
-      try { const result = await p; await publishAuto(tabId, result); sendResponse({ ok: true, result }); }
+      if (!p) { p = (async () => { const release = await acquireAutoSlot(tabId); try { const result = await runAnalysis(message.email); await storeCache(key, result); return result; } finally { await release(); } })(); autoFlights.set(key, p); }
+      try { const result = await p; const latest = (await readSession(AUTO_STATUS_KEY))[tabId]; if (latest?.messageKey !== key || latest?.token !== message.token) { sendResponse({ ok: false, stale: true }); return; } await publishAuto(tabId, result); sendResponse({ ok: true, result }); }
       catch (e) { await writeAutoStatus(tabId, { state: "offline", messageKey: key, t: Date.now() }); sendResponse({ ok: false, error: e?.message || "offline" }); }
       finally { autoFlights.delete(key); }
     })(); return true;
@@ -48,8 +79,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type !== "SUSO_ANALYZE_EMAIL") return false;
   (async () => {
     try {
-      sendResponse({ ok: true, result: await runAnalysis(message.email) });
+      const existing = message.messageKey && autoFlights.get(message.messageKey);
+      const analysis = existing || runAnalysis(message.email);
+      if (message.messageKey && !existing) autoFlights.set(message.messageKey, analysis);
+      const result = await analysis;
+      sendResponse({ ok: true, result });
+      if (message.messageKey) autoFlights.delete(message.messageKey);
     } catch (error) {
+      if (message.messageKey) autoFlights.delete(message.messageKey);
       const i18n = globalThis.SuSoI18n;
       await i18n.ready;
       sendResponse({ ok: false, error: error?.message || i18n.t("backendUnavailable") });

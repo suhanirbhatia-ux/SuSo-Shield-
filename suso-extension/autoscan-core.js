@@ -35,14 +35,25 @@
   function createScanController({ debounceMs = 900, stableMs = 600, maxConcurrent = 1, minGapMs = 1500, now = Date.now, schedule = setTimeout } = {}) {
     let candidate = null, active = 0, lastStart = -Infinity, token = 0;
     const scanned = new Set(), inFlight = new Set(), failures = new Map();
+    const retryDelay = (attempt) => attempt === 1 ? 2000 : attempt === 2 ? 6000 : Infinity;
     return {
-      onCandidate(key, fingerprint) { if (scanned.has(key) || inFlight.has(key)) return "ignore"; candidate = { key, fingerprint, at: now(), token: ++token }; return "wait"; },
-      ready() { return !!candidate && now() - candidate.at >= Math.max(debounceMs, stableMs) && now() - lastStart >= minGapMs && active < maxConcurrent; },
+      onCandidate(key, fingerprint) {
+        if (scanned.has(key) || inFlight.has(key)) return "ignore";
+        const failed = failures.get(key);
+        if (failed && failed.count >= 3 && failed.fingerprint === fingerprint) return "ignore";
+        if (failed && failed.fingerprint !== fingerprint) failures.delete(key);
+        if (!candidate || candidate.key !== key || candidate.fingerprint !== fingerprint) candidate = { key, fingerprint, at: now(), stableAt: now(), token: ++token };
+        if (failed && now() < failed.retryAt) return "wait";
+        return this.ready() ? "scan" : "wait";
+      },
+      ready() { const f = candidate && failures.get(candidate.key); return !!candidate && (!f || now() >= f.retryAt) && now() - candidate.at >= debounceMs && now() - candidate.stableAt >= stableMs && now() - lastStart >= minGapMs && active < maxConcurrent; },
       current() { return candidate && { ...candidate }; },
       markStarted(key) { if (active >= maxConcurrent || inFlight.has(key)) return false; active++; inFlight.add(key); lastStart = now(); return true; },
       markDone(key, ok) { inFlight.delete(key); active = Math.max(0, active - 1); if (ok) { scanned.add(key); failures.delete(key); } else this.markFailed(key); },
-      markFailed(key) { inFlight.delete(key); active = Math.max(0, active - 1); failures.set(key, (failures.get(key) || 0) + 1); },
-      shouldRetry(key) { return (failures.get(key) || 0) < 2; },
+      markFailed(key) { inFlight.delete(key); active = Math.max(0, active - 1); const prior = failures.get(key); const count = (prior?.count || 0) + 1; failures.set(key, { count, retryAt: now() + retryDelay(count), fingerprint: candidate?.key === key ? candidate.fingerprint : prior?.fingerprint }); },
+      shouldRetry(key) { return (failures.get(key)?.count || 0) < 3; },
+      retryDelay(key) { return retryDelay(failures.get(key)?.count || 0); },
+      schedule,
       invalidate() { candidate = null; token++; },
       isLatest(value) { return value === token; },
       get token() { return token; },
