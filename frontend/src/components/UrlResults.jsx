@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import UrlAnatomy from './UrlAnatomy';
 
 const SEVERITY_STYLES = {
   LOW: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
@@ -8,6 +9,11 @@ const SEVERITY_STYLES = {
 
 export default function UrlResults({ urls = [] }) {
   const [showDetails, setShowDetails] = useState(false);
+  const [anatomyOpen, setAnatomyOpen] = useState({});
+
+  function toggleAnatomy(key) {
+    setAnatomyOpen((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
 
   return (
     <section className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/80 p-6 space-y-4">
@@ -59,6 +65,26 @@ export default function UrlResults({ urls = [] }) {
                 <code className="block break-all rounded bg-slate-900 px-2.5 py-1.5 font-mono text-xs text-amber-200">
                   {item.url || 'Unavailable'}
                 </code>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => toggleAnatomy(item.finding_id || index)}
+                    className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-slate-700"
+                  >
+                    {anatomyOpen[item.finding_id || index]
+                      ? 'Hide link anatomy'
+                      : 'Show link anatomy'}
+                  </button>
+                </div>
+
+                {anatomyOpen[item.finding_id || index] && (
+                  <UrlAnatomy
+                    url={item.url}
+                    domain={item.domain}
+                    evidence={item.evidence}
+                  />
+                )}
 
                 {showDetails && (
                   <div className="space-y-1 border-t border-slate-800 pt-2 text-xs text-slate-300">
