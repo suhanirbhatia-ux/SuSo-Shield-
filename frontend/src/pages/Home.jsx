@@ -1,32 +1,57 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import AnalysisProgress from '../components/AnalysisProgress';
 import EmailUpload from '../components/EmailUpload';
 import PasteEmail from '../components/PasteEmail';
 import Results from '../components/Results';
 import { analyzeText, analyzeUpload, checkHealth } from '../services/api';
 
-const STATUS_BADGES = {
+const STATUS_PILLS = {
   idle: {
-    label: 'Not Checked',
-    classes: 'bg-slate-100 text-slate-700 border-slate-300',
+    label: 'Engine Offline',
+    dot: 'bg-app-muted',
+    classes: 'bg-app-bg text-app-muted border-app-border',
   },
   checking: {
     label: 'Checking...',
-    classes: 'bg-amber-100 text-amber-800 border-amber-300',
+    dot: 'bg-level-medium animate-pulse motion-reduce:animate-none',
+    classes: 'bg-chip-medium-bg text-level-medium border-level-medium',
   },
   healthy: {
-    label: 'Healthy',
-    classes: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+    label: 'Engine Online',
+    dot: 'bg-level-low',
+    classes: 'bg-chip-low-bg text-level-low border-level-low',
   },
   unhealthy: {
-    label: 'Unreachable / Error',
-    classes: 'bg-rose-100 text-rose-800 border-rose-300',
+    label: 'Engine Offline',
+    dot: 'bg-level-critical',
+    classes: 'bg-chip-critical-bg text-level-critical border-level-critical',
   },
 };
 
 export default function Home() {
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('suso-theme') || 'auto';
+    } catch {
+      return 'auto';
+    }
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'light' || theme === 'dark') {
+      root.setAttribute('data-theme', theme);
+    } else {
+      root.removeAttribute('data-theme');
+    }
+    try {
+      localStorage.setItem('suso-theme', theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
   const [healthStatus, setHealthStatus] = useState('idle');
-  const [healthDetails, setHealthDetails] = useState(null);
 
   const [activeTab, setActiveTab] = useState('upload');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -35,24 +60,18 @@ export default function Home() {
 
   async function handleCheckHealth() {
     setHealthStatus('checking');
-    setHealthDetails(null);
 
     try {
       const result = await checkHealth();
-      if (result.ok) {
-        setHealthStatus('healthy');
-        setHealthDetails(`HTTP ${result.status}`);
-      } else {
-        setHealthStatus('unhealthy');
-        setHealthDetails(result.error || `HTTP ${result.status}`);
-      }
-    } catch (error) {
+      setHealthStatus(result.ok ? 'healthy' : 'unhealthy');
+    } catch {
       setHealthStatus('unhealthy');
-      setHealthDetails(
-        error instanceof Error ? error.message : 'Network error'
-      );
     }
   }
+
+  useEffect(() => {
+    handleCheckHealth();
+  }, []);
 
   async function handleAnalyze(payload) {
     setIsAnalyzing(true);
@@ -82,58 +101,75 @@ export default function Home() {
     setIsAnalyzing(false);
   }
 
-  const badge = STATUS_BADGES[healthStatus];
+  const pill = STATUS_PILLS[healthStatus];
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 px-4 py-10">
+    <main className="min-h-screen bg-app-bg text-app-text px-4 py-10">
       <div className="mx-auto w-full max-w-4xl space-y-6">
-        <header className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl">
+        <header className="rounded-2xl border border-app-border bg-app-surface p-6 forced-border">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white">
+              <h1 className="text-2xl font-bold tracking-tight text-app-text">
                 SuSo Shield
               </h1>
-              <p className="mt-1 text-sm text-slate-400">
+              <p className="mt-1 text-sm text-app-muted">
                 Email Phishing &amp; Threat Analysis Workbench
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <span
-                className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${badge.classes}`}
+              <div
+                role="group"
+                aria-label="Theme"
+                className="inline-flex rounded-lg border border-app-border bg-app-bg p-0.5 text-xs forced-border"
               >
-                {badge.label}
-              </span>
+                {['auto', 'light', 'dark'].map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setTheme(mode)}
+                    aria-pressed={theme === mode}
+                    className={`rounded-md px-2.5 py-1 font-medium capitalize transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus forced-focus ${
+                      theme === mode
+                        ? 'bg-app-surface text-app-text font-semibold'
+                        : 'text-app-muted hover:text-app-text'
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+
               <button
                 type="button"
                 onClick={handleCheckHealth}
                 disabled={healthStatus === 'checking'}
-                className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                aria-label="Check Backend Health"
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus forced-border forced-focus ${pill.classes}`}
               >
-                {healthStatus === 'checking'
-                  ? 'Checking...'
-                  : 'Check Backend Health'}
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 rounded-full ${pill.dot}`}
+                />
+                <span>{pill.label}</span>
               </button>
-              {healthDetails && (
-                <span className="text-xs text-slate-400">{healthDetails}</span>
-              )}
             </div>
           </div>
         </header>
 
         {!analysisResult && (
-          <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl space-y-5">
-            <div className="flex border-b border-slate-800 gap-2">
+          <section className="rounded-2xl border border-app-border bg-app-surface p-6 space-y-5 forced-border">
+            <div className="flex border-b border-app-border gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setActiveTab('upload');
                   setAnalysisError('');
                 }}
-                className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
+                className={`px-4 py-2 text-sm font-medium border-b-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus forced-focus ${
                   activeTab === 'upload'
-                    ? 'border-indigo-500 text-white'
-                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                    ? 'border-app-focus text-app-text'
+                    : 'border-transparent text-app-muted hover:text-app-text'
                 }`}
               >
                 Upload Email
@@ -144,10 +180,10 @@ export default function Home() {
                   setActiveTab('paste');
                   setAnalysisError('');
                 }}
-                className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
+                className={`px-4 py-2 text-sm font-medium border-b-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus forced-focus ${
                   activeTab === 'paste'
-                    ? 'border-indigo-500 text-white'
-                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                    ? 'border-app-focus text-app-text'
+                    : 'border-transparent text-app-muted hover:text-app-text'
                 }`}
               >
                 Paste Email
@@ -157,14 +193,14 @@ export default function Home() {
             {analysisError && (
               <div
                 role="alert"
-                className="rounded-xl border border-rose-500/40 bg-rose-950/30 px-4 py-3 text-xs font-medium text-rose-300"
+                className="rounded-xl border border-level-critical bg-chip-critical-bg px-4 py-3 text-xs font-medium text-level-critical forced-border"
               >
                 {analysisError}
               </div>
             )}
 
             {isAnalyzing ? (
-              <AnalysisProgress />
+              <AnalysisProgress isLoading={isAnalyzing} mode={activeTab} />
             ) : activeTab === 'upload' ? (
               <EmailUpload onAnalyze={handleAnalyze} disabled={isAnalyzing} />
             ) : (

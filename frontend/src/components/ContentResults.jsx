@@ -1,66 +1,127 @@
 import { useState } from 'react';
 
-const SEVERITY_STYLES = {
-  LOW: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
-  MEDIUM: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
-  HIGH: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
+const SEVERITY_CHIP_CLASSES = {
+  LOW: 'bg-chip-low-bg text-level-low border-level-low',
+  MEDIUM: 'bg-chip-medium-bg text-level-medium border-level-medium',
+  HIGH: 'bg-chip-high-bg text-level-high border-level-high',
 };
+
+function SeverityIcon({ severity }) {
+  const cls = 'w-3.5 h-3.5 shrink-0 forced-icon';
+  if (severity === 'HIGH') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={cls} aria-hidden="true">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+        <line x1="12" y1="9" x2="12" y2="13" />
+        <circle cx="12" cy="17" r="1" fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
+  if (severity === 'MEDIUM') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={cls} aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        <line x1="12" y1="11" x2="12" y2="16" />
+        <circle cx="12" cy="8" r="1" fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={cls} aria-hidden="true">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9 12l2 2 4-4" />
+    </svg>
+  );
+}
 
 export default function ContentResults({ contentFindings = [] }) {
   const [showDetails, setShowDetails] = useState(false);
+  const [expandedEvidence, setExpandedEvidence] = useState({});
+
+  function toggleEvidence(key) {
+    setExpandedEvidence((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
 
   return (
-    <section className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/80 p-6 space-y-4">
+    <section className="rounded-2xl border border-app-border bg-app-surface p-6 space-y-4 forced-border">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-base font-semibold text-white">
+        <h3 className="text-base font-semibold text-app-text">
           Content Findings ({contentFindings.length})
         </h3>
         <button
           type="button"
           onClick={() => setShowDetails((prev) => !prev)}
-          className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+          className="rounded-lg border border-app-border bg-app-bg px-3 py-1.5 text-xs font-medium text-app-text transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus forced-border forced-focus"
         >
           {showDetails ? 'Hide Content Details' : 'View Content Details'}
         </button>
       </div>
 
       {contentFindings.length === 0 ? (
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-app-muted">
           No suspicious content findings were flagged.
         </p>
       ) : (
         <div className="space-y-3">
           {contentFindings.map((item, index) => {
+            const key = item.finding_id || index;
+            const severity = item.severity || 'LOW';
             const severityStyle =
-              SEVERITY_STYLES[item.severity] ||
-              'bg-slate-700/40 text-slate-300 border-slate-600';
+              SEVERITY_CHIP_CLASSES[severity] || SEVERITY_CHIP_CLASSES.LOW;
+            const evidenceText = item.evidence || '';
+            const isLongEvidence = evidenceText.length > 160;
+            const isExpanded = !!expandedEvidence[key];
+
             return (
               <div
-                key={item.finding_id || index}
-                className="min-w-0 rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2"
+                key={key}
+                className="rounded-xl border border-app-border bg-app-bg p-4 space-y-3 forced-border"
               >
+                {/* (a) Evidence-first block */}
+                {evidenceText && (
+                  <div className="border-l-2 border-app-focus bg-app-surface px-3 py-2 rounded-r text-xs">
+                    <span className="evidence-quote font-mono text-app-text break-all">
+                      {isLongEvidence && !isExpanded
+                        ? `${evidenceText.slice(0, 160)}…`
+                        : evidenceText}
+                    </span>
+                    {isLongEvidence && (
+                      <button
+                        type="button"
+                        onClick={() => toggleEvidence(key)}
+                        className="ml-2 text-xs font-medium text-app-focus underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus forced-focus"
+                      >
+                        {isExpanded ? 'Show less' : 'Show full'}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* (b) Header row: severity chip + finding_type */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-200">
+                  <span className="text-xs font-semibold text-app-text">
                     {item.finding_type || 'Content Finding'}
                   </span>
                   <span
-                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${severityStyle}`}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold forced-border ${severityStyle}`}
                   >
-                    {item.severity || 'LOW'}
+                    <SeverityIcon severity={severity} />
+                    <span>{severity}</span>
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-300">
+                {/* (c) Description */}
+                <p className="text-xs text-app-text">
                   {item.description || 'No description provided.'}
                 </p>
 
-                {showDetails && item.evidence && (
-                  <p className="border-t border-slate-800 pt-2 text-xs text-slate-400">
-                    Evidence:{' '}
-                    <span className="break-all font-mono text-slate-300">
-                      {item.evidence}
+                {showDetails && (
+                  <div className="border-t border-app-border pt-2 text-xs text-app-muted">
+                    Finding ID:{' '}
+                    <span className="font-mono text-app-text">
+                      {item.finding_id || 'Unavailable'}
                     </span>
-                  </p>
+                  </div>
                 )}
               </div>
             );
